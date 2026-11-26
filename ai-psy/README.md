@@ -189,7 +189,7 @@ ai-psy/
 
 ### 3.2 方式：环境初始化脚本（服务器首次部署）
 
-项目同级目录 `env-deployment/` 提供两个幂等初始化脚本，首次部署建议先执行：
+项目同级目录 `env-deployment/` 提供两个幂等初始化脚本，首次部署建议先执行；前端另需一个 `web_env`：
 
 ```bash
 # 1) 后端 + 视频分析环境：conda 环境(pyfeat_env, Python 3.11)
@@ -200,11 +200,18 @@ bash ../env-deployment/setup_pyfeat_env.sh all
 # 2) 推理环境：conda 环境(qwen_env, Python 3.12)
 #    + vLLM 0.7.0 / QLoRA 训练依赖 + 下载 Qwen2.5-7B-Instruct 基座(约 15GB)
 bash ../env-deployment/setup_qwen_env.sh all
+
+# 3) 前端环境：conda 环境(web_env, Node.js 20) + 前端依赖
+#    start_all.sh 构建/启动前端前会 conda activate web_env，缺该环境前端起不来
+conda create -y -n web_env -c conda-forge nodejs=20
+conda activate web_env
+cd web && npm install
 ```
 
-- 两脚本均**幂等**：环境已存在、依赖已装、权重已就位时自动跳过，重复运行安全；
+- 两脚本均**幂等**：环境已存在、依赖已装、权重已就位时自动跳过，重复运行安全；`web_env` 的创建与 `npm install` 同样可重复执行；
 - 支持按阶段执行：`setup_pyfeat_env.sh env|feat|init`（环境/权重/初始化），`setup_qwen_env.sh env|model`（环境/基座下载）；
 - 可覆盖变量：`PROJ`（项目路径，默认 `$HOME/ai-psy`）、`PIP_MIRROR`（pip 镜像源）；
+- npm 下载慢可先 `npm config set registry https://registry.npmmirror.com`；
 - 权重下载失败可重跑续传；全部就绪后按 3.3 启动服务。
 
 ### 3.3 方式：一键启动服务
@@ -238,6 +245,7 @@ sed -i 's/\r$//' start_all.sh         # 仅首次：转掉 CRLF 换行
 | `EMBEDDING_BASE_URL` / `EMBEDDING_MODEL` / `EMBEDDING_DIM` | `http://127.0.0.1:8001/v1` / `BGE-M3` / `1024` | 嵌入模型（独立） |
 | `RAG_TOP_K` / `RAG_CHUNK_SIZE` / `RAG_CHUNK_OVERLAP` | `3` / `400` / `60` | 检索与切条参数 |
 | `AGENT_MAX_TOOL_ROUNDS` | `4` | Agent 最大工具轮次 |
+| `BACKEND_URL` | `http://127.0.0.1:6007` | 前端服务端代理目标（Flask 端口，构建期固化，`start_all.sh` 自动注入） |
 | `PYFEAT_GATEWAY_URL` | `http://127.0.0.1:8002` | 视频表情分析网关 |
 | `UPLOAD_DIR` | `/data/uploads` | 视频临时目录（分析后立即删除） |
 | `ACCOUNT_PREFIX` / `ACCOUNT_DIGITS` | 空 / `8` | 注册自动分配账号的前缀与位数 |

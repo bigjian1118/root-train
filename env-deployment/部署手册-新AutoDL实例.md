@@ -1,14 +1,14 @@
 # 部署操作手册 · 新 AutoDL 实例(全新初始化)
 
-> 适用场景:在一台全新的 AutoDL 有卡实例(RTX 4090 24GB)上从零部署「芯心向荣 AIC」全系统。
+> 适用场景:在一台全新的 AutoDL 有卡实例(RTX 4090 24GB)上从零部署「心晴」校园 AI 心理健康测评系统全系统。
 > 数据策略:全新初始化——建空库、重训随机森林、仅下载 bf16 基座;不迁移旧数据。
-> 依据:`ai-psy/README.md` v4.0 快速开始。
+> 依据:`ai-psy/README.md` v4.1 快速开始。
 >
 > **v4.0 迁移说明**:旧单文件 `app.py` / `config.py` / `create_db.py` / `start_all.sh` / `static/` 已移除。
 > 后端改为 `server/` 分层实现 + PostgreSQL(pgvector),前端改为 `web/`(Next.js)。
-> 本文的环境准备部分(conda、py-feat 权重、bf16 基座)仍完全适用;建库与启动命令已按 v4.0 更新。
+> 本文的环境准备部分(conda、py-feat 权重、bf16 基座)仍完全适用;建库与启动命令已按 v4.1 更新。
 
-## 一键部署(可选,替代第 2~4 步)
+## 一键部署(可选,覆盖第 2~4 步的 Python 环境与初始化)
 
 完成第 1 步上传代码后,把 `env-deployment/` 下的两个自包含脚本传到服务器,按环境分别一键配置:
 
@@ -23,6 +23,8 @@ bash ~/env-deployment/setup_pyfeat_env.sh     # 后端环境:pyfeat_env 创建 +
 
 脚本幂等,中断/重跑自动跳过已完成部分。两脚本互相独立,可只跑其一或分窗口并行(串行更稳,避免 conda 并发锁竞争)。配置完成后按第 5 步启动、第 6 步 curl 验证。若某阶段报错,仍可按下方分步手册手动补救。以下为分步详解。
 
+> 注意:两个脚本只覆盖 `qwen_env` 与 `pyfeat_env`;前端 `web_env` 需按第 2 步「窗口 3」单独创建(一条 `conda create` + `npm install`),否则 `start_all.sh` 起前端时会报缺环境。
+
 ---
 
 ## 第 0 步:开机前检查(AutoDL 控制台)
@@ -34,7 +36,7 @@ bash ~/env-deployment/setup_pyfeat_env.sh     # 后端环境:pyfeat_env 创建 +
 | 基础镜像 | 任选带 Miniconda 的社区镜像 | 本项目自己 pip 装 torch,不依赖镜像预装版本;脚本按 `/root/miniconda3/etc/profile.d/conda.sh` 定位 conda |
 | 数据盘 autodl-tmp | 剩余 ≥ 30GB | bf16 基座约 15GB;不足时控制台"扩容数据盘" |
 | 文件盘 autodl-fs | 可选(不开通也可部署) | RF 模型 / 上传暂存的默认落盘;未开通时自动在本地同级目录创建同名目录,功能不受影响,仅"释放实例后数据不保留"(可存镜像/定期 scp 备份) |
-| PostgreSQL | 需在本机安装 | v4.0 起业务库为 PostgreSQL + pgvector,安装与建库见第 5 步 5.1 |
+| PostgreSQL | 需在本机安装 | v4.1 起业务库为 PostgreSQL + pgvector,安装与建库见第 5 步 5.1 |
 
 记下控制台的 **SSH 登录指令**(形如 `ssh -p <端口> root@connect.nXX.seetacloud.com`),下文 scp/ssh 的 `<端口>`、`<地址>` 均以此为准。
 
@@ -60,7 +62,7 @@ ls ~/env-deployment        # 应见 setup_qwen_env.sh setup_pyfeat_env.sh 部署
 
 ---
 
-## 第 2 步:创建双 conda 环境
+## 第 2 步:创建三个 conda 环境
 
 ### 窗口 1:qwen_env(大模型推理 + 微调)
 
@@ -118,6 +120,19 @@ ls "$RES" | wc -l                # 应新增 30 个文件(3 骨干 + 1 配置 + 
 > - `all_data_*_June30.pkl` 6 个校准文件缺失时,Detector 初始化报 `No such file or directory: .../all_data_Upperscalar_June30.pkl`,易被误判为"没装 py-feat"
 > - ResMaskNet_Z 以 hf-mirror 版为准(约 527MB);gh-proxy 下载大文件可能被截断,校验大小不符时删掉重下
 > - ResMaskNet 骨干 resnet50 权重来自 download.pytorch.org(国内 CDN 可达),首次分析时自动缓存,无需预置
+
+### 窗口 3:web_env(前端构建与运行)
+
+`start_all.sh` 构建/启动前端前会 `conda activate web_env`;该环境不存在时前端会直接起不来,必须创建:
+
+```bash
+conda create -y -n web_env -c conda-forge nodejs=20
+conda activate web_env
+cd ~/ai-psy/web && npm install
+# npm 慢时先设镜像:npm config set registry https://registry.npmmirror.com
+```
+
+> 与两个 Python 环境互不影响;`npm install` 可重复执行,已装依赖会自动复用。
 
 ---
 
@@ -196,7 +211,20 @@ PGPASSWORD=psy psql -h 127.0.0.1 -U psy -d psy -c "select 1;"
 
 > vector 扩展由 `init-db` 自动 `CREATE EXTENSION IF NOT EXISTS vector`,无需手工创建其余表。
 
-### 5.2 四个进程(各开一个 tmux 窗口常驻)
+### 5.2 启动全部服务(推荐一键脚本)
+
+端口约定:前端 6006(用户入口,反向代理通常只映射此端口)、Flask 6007、vLLM 8000、BGE-M3 8001、py-feat 网关 8002。
+
+```bash
+cd ~/ai-psy
+cp .env.example .env          # 至少确认 DATABASE_URL 与模型服务地址;BACKEND_URL 保持 6007
+./start_all.sh start          # PG → vLLM(8000) → BGE-M3(8001) → 网关(8002) → Flask(6007) → Next(6006)
+./start_all.sh status
+```
+
+> `start_all.sh` 会把 `BACKEND_URL=http://127.0.0.1:$API_PORT` 注入前端构建;改 `API_PORT` 后脚本会自动重建前端,无需手工 build。
+
+需要分窗口观察日志时,可按下面四窗口手工启动(端口必须与脚本一致,否则 `/api` 代理会指错):
 
 ```bash
 # 窗口 1：vLLM 主模型（未部署适配器时去掉 --enable-lora 两参数）
@@ -209,21 +237,23 @@ vllm serve /root/autodl-tmp/Qwen2.5-7B-Instruct --port 8000 \
 conda activate qwen_env
 vllm serve BAAI/bge-m3 --task embed --port 8001 --gpu-memory-utilization 0.1
 
-# 窗口 3：Flask 后端
+# 窗口 3：Flask 后端（必须 6007，与前端代理一致）
 conda activate pyfeat_env
-cd ~/ai-psy && python run_server.py   # :6006
+cd ~/ai-psy && PORT=6007 python run_server.py
 
-# 窗口 4：Next.js 前端
-cd ~/ai-psy/web && npm install && npm run build && npm run start   # :3000
+# 窗口 4：Next.js 前端（BACKEND_URL 构建期固化，启动端口 6006）
+conda activate web_env
+cd ~/ai-psy/web && BACKEND_URL=http://127.0.0.1:6007 npm run build \
+  && BACKEND_URL=http://127.0.0.1:6007 npx next start -p 6006
 ```
 
 显存紧张时把主模型的 `--gpu-memory-utilization` 降到 0.8、嵌入降到 0.08;仍不足则把 `EMBEDDING_BASE_URL` 指向远程嵌入服务(嵌入不可用时后端自动回退本地确定性向量,不阻断启动)。
 
-vLLM 常驻推荐 tmux(防 SSH 断开被杀):
+vLLM 与后端常驻推荐 tmux(防 SSH 断开被杀):
 
 ```bash
-tmux new -s server -d 'cd ~/ai-psy && python run_server.py'
-tmux attach -t server    # Ctrl+B D 退出不杀进程
+tmux new -s api -d 'cd ~/ai-psy && PORT=6007 python run_server.py'
+tmux attach -t api       # Ctrl+B D 退出不杀进程
 ```
 
 ---
@@ -240,11 +270,14 @@ curl http://127.0.0.1:8000/v1/chat/completions -H "Content-Type: application/jso
        "messages": [{"role": "user", "content": "你好"}]}'
 
 # 3) Flask 后端存活
-curl -s http://127.0.0.1:6006/api/health | python3 -m json.tool
-curl -s http://127.0.0.1:6006/api/config | python3 -m json.tool
+curl -s http://127.0.0.1:6007/api/health | python3 -m json.tool
+curl -s http://127.0.0.1:6007/api/config | python3 -m json.tool
+
+# 4) 前端入口(经 Next 代理访问后端)
+curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:6006
 ```
 
-浏览器访问:AutoDL 控制台「我的实例 → 自定义服务」中 3000(前端)或 6006(后端直连)对应的公网地址。实例重启后映射端口可能变化,以控制台为准。
+浏览器访问:AutoDL 控制台「我的实例 → 自定义服务」中 6006(前端入口,后端 6007 只监听回环、不对外映射)对应的公网地址。实例重启后映射端口可能变化,以控制台为准。
 
 安全提醒:8000 仅供本机 `127.0.0.1` 调用,**不要在公网映射开放模型接口**。
 
@@ -270,7 +303,7 @@ pkill -f "vllm serve"                # 再按第 5 步 5.2 窗口 1 重新拉起
 
 | 操作 | 命令 |
 |---|---|
-| 重启后端(改了 `server/` 代码后) | `pkill -f "run_server.py"` 后重新 `cd ~/ai-psy && python run_server.py` |
+| 重启后端(改了 `server/` 代码后) | `pkill -f "run_server.py"` 后重新 `cd ~/ai-psy && PORT=6007 python run_server.py`(或 `./start_all.sh restart`) |
 | 重启 vLLM | `kill $(pgrep -f "vllm serve")` 后按 5.2 重新 serve |
 | 前端改动 | `cd ~/ai-psy/web && npm run build`(dev 模式自动热更新) |
 | 聊天/报告 502 | vLLM 被停未拉起 → `curl http://127.0.0.1:8000/v1/models` 确认后重启 |

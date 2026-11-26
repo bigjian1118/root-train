@@ -224,6 +224,11 @@ start_web() {
     err "缺少 $next_bin，请先执行：cd $WEB_DIR && npm install"
     return 1
   fi
+  # 构建与启动都在 web_env 内执行；环境缺失时 conda activate 静默失败，报错很难定位
+  if ! ( source "$CONDA_SH" && conda env list | grep -q "^${WEB_ENV} " ); then
+    err "未找到 conda 环境 $WEB_ENV，请先执行：conda create -y -n $WEB_ENV -c conda-forge nodejs=20 && conda activate $WEB_ENV && cd $WEB_DIR && npm install"
+    return 1
+  fi
 
   if [ ! -f "$WEB_DIR/.next/BUILD_ID" ] || [ "$(cat "$mark" 2>/dev/null)" != "$want" ]; then
     info "构建前端（BACKEND_URL=$want）"

@@ -1,5 +1,9 @@
 # -*- coding: utf-8 -*-
-"""后端启动入口：Flask API 服务（默认 6006，与旧版端口保持一致）。"""
+"""后端启动入口：Flask API 服务。
+
+端口默认 6006；生产由 start_all.sh 以 PORT=6007 启动，前端固定 6006 并统一经
+Next 同源代理访问 /api（见 web/next.config.mjs）。
+"""
 import os
 
 from dotenv import load_dotenv
