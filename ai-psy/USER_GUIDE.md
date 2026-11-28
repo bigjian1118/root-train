@@ -222,7 +222,7 @@ root-train/
 │   ├── deploy/                    # 数据库备份脚本（backup.sh）
 │   ├── start_all.sh               # 一键 start/stop/restart/status/init：PG→模型→嵌入→网关→后端→前端
 │   ├── reset_data.py              # 一键清空业务数据（保留内置文章，演示前重置）
-│   ├── run_server.py              # 后端启动入口（默认 :6006；start_all.sh 以 6007 启动、前端占 6006）
+│   ├── run_server.py              # 后端启动入口（默认 :6007；start_all.sh 以 API_PORT 启动、前端占 6006）
 │   ├── pyfeat_gateway.py          # py-feat 视频分析网关（:8002，视频表情分析必需）
 │   ├── rf/                        # 随机森林训练与推理（rf/README.md）
 │   └── Qwen-train/                # 大模型微调工程（Qwen-train/README.md）
