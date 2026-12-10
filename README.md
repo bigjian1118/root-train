@@ -139,7 +139,7 @@ root-train/
 │   ├── run_server.py           # Flask 启动入口
 │   ├── seed_test_data.py       # 演示测试数据种子
 │   └── README.md               # 详细技术说明（接口清单 / 表结构 / 验收标准）
-├── env-deployment/             # 环境初始化脚本（pyfeat_env / qwen_env）与部署手册
+├── env-deployment/             # 环境初始化脚本（pyfeat_env / qwen_env / web_env）与部署手册
 ├── portable-windows/run/       # Windows 便携版启动、停止、初始化脚本与使用说明
 ├── 使用文档.md                  # 部署、训练与使用总说明（快速开始 + 常见问题）
 ├── 项目功能与AI运用.md           # 功能清单与 AI 能力说明
@@ -162,7 +162,7 @@ root-train/
 
 ### 3.2 环境初始化（服务器首次部署）
 
-`env-deployment/` 下提供两个**幂等**初始化脚本，重复运行安全；前端另需一个 `web_env`：
+`env-deployment/` 下提供三个**幂等**初始化脚本，重复运行安全：
 
 ```bash
 # 在仓库根目录执行
@@ -178,15 +178,13 @@ bash env-deployment/setup_qwen_env.sh all
 
 # 3) 前端环境：conda 环境(web_env, Node.js 20) + 前端依赖
 #    start_all.sh 构建/启动前端前会 conda activate web_env，缺该环境前端起不来
-conda create -y -n web_env -c conda-forge nodejs=20
-conda activate web_env
-cd ai-psy/web && npm install && cd ../..
+bash env-deployment/setup_web_env.sh
 ```
 
+- 三个脚本均**幂等**：环境已存在、依赖已装、权重已就位时自动跳过，重复运行安全；`setup_web_env.sh` 没有阶段参数，重复执行安全；
 - 支持按阶段执行：`setup_pyfeat_env.sh env|feat|init`（环境/权重/初始化），`setup_qwen_env.sh env|model`（环境/基座下载）；
-- 可覆盖变量：`PROJ`（项目路径）、`PIP_MIRROR`（pip 镜像源）；
-- npm 下载慢可先 `npm config set registry https://registry.npmmirror.com`；
-- 权重下载失败可重跑续传；环境就绪后按 3.3 一键启动。
+- 可覆盖变量：`PROJ`（项目路径）、`PIP_MIRROR`（pip 镜像源）、`NPM_REGISTRY`（npm 镜像源，如 `https://registry.npmmirror.com`）；
+- 权重/依赖下载失败可重跑续传；环境就绪后按 3.3 一键启动。
 
 ### 3.3 一键启动服务
 

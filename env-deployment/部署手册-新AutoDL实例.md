@@ -8,9 +8,9 @@
 > 后端改为 `server/` 分层实现 + PostgreSQL(pgvector),前端改为 `web/`(Next.js)。
 > 本文的环境准备部分(conda、py-feat 权重、bf16 基座)仍完全适用;建库与启动命令已按 v4.1 更新。
 
-## 一键部署(可选,覆盖第 2~4 步的 Python 环境与初始化)
+## 一键部署(可选,覆盖第 2~4 步的环境与初始化)
 
-完成第 1 步上传代码后,把 `env-deployment/` 下的两个自包含脚本传到服务器,按环境分别一键配置:
+完成第 1 步上传代码后,把 `env-deployment/` 下的三个自包含脚本传到服务器,按环境分别一键配置:
 
 ```powershell
 scp -P <端口> -r "env-deployment" root@<地址>:~/
@@ -19,11 +19,12 @@ scp -P <端口> -r "env-deployment" root@<地址>:~/
 ```bash
 bash ~/env-deployment/setup_qwen_env.sh       # 推理环境:qwen_env 创建 + vLLM/训练依赖 + bf16 基座下载(阶段:all|env|model)
 bash ~/env-deployment/setup_pyfeat_env.sh     # 后端环境:pyfeat_env 创建 + py-feat 依赖与权重 + 建库/题库/RF(阶段:all|env|feat|init)
+bash ~/env-deployment/setup_web_env.sh        # 前端环境:web_env 创建 + Node.js 20 + 前端依赖(无阶段参数)
 ```
 
-脚本幂等,中断/重跑自动跳过已完成部分。两脚本互相独立,可只跑其一或分窗口并行(串行更稳,避免 conda 并发锁竞争)。配置完成后按第 5 步启动、第 6 步 curl 验证。若某阶段报错,仍可按下方分步手册手动补救。以下为分步详解。
+脚本幂等,中断/重跑自动跳过已完成部分。三个脚本互相独立,可只跑其一或分窗口并行(串行更稳,避免 conda 并发锁竞争)。配置完成后按第 5 步启动、第 6 步 curl 验证。若某阶段报错,仍可按下方分步手册手动补救。以下为分步详解。
 
-> 注意:两个脚本只覆盖 `qwen_env` 与 `pyfeat_env`;前端 `web_env` 需按第 2 步「窗口 3」单独创建(一条 `conda create` + `npm install`),否则 `start_all.sh` 起前端时会报缺环境。
+> `setup_web_env.sh` 对应第 2 步「窗口 3」,是 `start_all.sh` 起前端的前置条件;三个脚本都跑完即完成全部运行环境准备。
 
 ---
 
@@ -57,7 +58,7 @@ scp -P <端口> -r "ai-psy" "env-deployment" root@<地址>:~/
 ```bash
 ssh -p <端口> root@<地址>
 ls ~/ai-psy        # 应见 server/ web/ rf/ Qwen-train/ deploy/ run_server.py README.md requirements.txt
-ls ~/env-deployment        # 应见 setup_qwen_env.sh setup_pyfeat_env.sh 部署手册-新AutoDL实例.md
+ls ~/env-deployment        # 应见 setup_qwen_env.sh setup_pyfeat_env.sh setup_web_env.sh 部署手册-新AutoDL实例.md
 ```
 
 ---
@@ -123,16 +124,22 @@ ls "$RES" | wc -l                # 应新增 30 个文件(3 骨干 + 1 配置 + 
 
 ### 窗口 3:web_env(前端构建与运行)
 
-`start_all.sh` 构建/启动前端前会 `conda activate web_env`;该环境不存在时前端会直接起不来,必须创建:
+`start_all.sh` 构建/启动前端前会 `conda activate web_env`;该环境不存在时前端会直接起不来,必须创建。推荐用一键脚本(幂等,含创建环境 + `npm install`):
+
+```bash
+bash ~/env-deployment/setup_web_env.sh
+# npm 慢时:NPM_REGISTRY=https://registry.npmmirror.com bash ~/env-deployment/setup_web_env.sh
+```
+
+手动创建等价命令:
 
 ```bash
 conda create -y -n web_env -c conda-forge nodejs=20
 conda activate web_env
 cd ~/ai-psy/web && npm install
-# npm 慢时先设镜像:npm config set registry https://registry.npmmirror.com
 ```
 
-> 与两个 Python 环境互不影响;`npm install` 可重复执行,已装依赖会自动复用。
+> 与两个 Python 环境互不影响;脚本与 `npm install` 均可重复执行,已装依赖会自动复用。
 
 ---
 

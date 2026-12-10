@@ -20,7 +20,7 @@
 
 ```bash
 conda activate pyfeat_env
-# 主依赖已随 pyfeat_env 安装（见 ai-psy/README「创建双 conda 环境」：pip install scikit-learn joblib ...）
+# 主依赖已随 pyfeat_env 安装（见 ai-psy/README「环境初始化脚本」：pip install scikit-learn joblib ...）
 # train_rf.sh 检测到依赖缺失时也会自动补装，无需手动处理
 python -c "import sklearn, joblib, numpy; print('✓', sklearn.__version__)"
 ```

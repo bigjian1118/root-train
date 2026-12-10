@@ -226,7 +226,13 @@ start_web() {
   fi
   # 构建与启动都在 web_env 内执行；环境缺失时 conda activate 静默失败，报错很难定位
   if ! ( source "$CONDA_SH" && conda env list | grep -q "^${WEB_ENV} " ); then
-    err "未找到 conda 环境 $WEB_ENV，请先执行：conda create -y -n $WEB_ENV -c conda-forge nodejs=20 && conda activate $WEB_ENV && cd $WEB_DIR && npm install"
+    local setup_web
+    setup_web="$(dirname "$ROOT")/env-deployment/setup_web_env.sh"
+    if [ -f "$setup_web" ]; then
+      err "未找到 conda 环境 $WEB_ENV，请先执行：bash $setup_web"
+    else
+      err "未找到 conda 环境 $WEB_ENV，请先执行：conda create -y -n $WEB_ENV -c conda-forge nodejs=20 && conda activate $WEB_ENV && cd $WEB_DIR && npm install"
+    fi
     return 1
   fi
 

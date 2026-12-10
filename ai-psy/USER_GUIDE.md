@@ -15,6 +15,7 @@
 |---|---|
 | `env-deployment/setup_qwen_env.sh` | 一键配置大模型推理与微调环境（conda + vLLM 依赖 + bf16 基座下载） |
 | `env-deployment/setup_pyfeat_env.sh` | 一键配置后端环境（conda + py-feat 权重 + 建库 + 题库 + 随机森林训练） |
+| `env-deployment/setup_web_env.sh` | 一键配置前端环境（conda web_env + Node.js 20 + 前端依赖） |
 | `ai-psy/Qwen-train/train_all.sh` | 一键微调 psych-chat LoRA 适配器（约 13 分钟） |
 | `ai-psy/start_all.sh` | 一键启停全部服务（PG + vLLM + 嵌入 + 网关 + Flask + Next，见第 4 步） |
 
@@ -46,14 +47,15 @@ scp -P <端口> -r ai-psy root@<地址>:~/ai-psy
 scp -P <端口> -r env-deployment root@<地址>:~/env-deployment
 ```
 
-### 第 2 步：一键配置双环境（两个终端可并行，串行更稳）
+### 第 2 步：一键配置三环境（两个终端可并行，串行更稳）
 
 ```bash
 bash ~/env-deployment/setup_qwen_env.sh        # 推理环境：qwen_env + vLLM 栈 + 训练栈依赖 + bf16 基座下载
 bash ~/env-deployment/setup_pyfeat_env.sh      # 后端环境：pyfeat_env + py-feat 权重 + 建库 + 题库 + 随机森林训练
+bash ~/env-deployment/setup_web_env.sh         # 前端环境：web_env + Node.js 20 + 前端依赖
 ```
 
-两脚本幂等：环境已存在/依赖已装/权重已就位/模型已训练时自动跳过对应步骤，中断可重跑。
+三脚本均幂等：环境已存在/依赖已装/权重已就位/模型已训练时自动跳过对应步骤，中断可重跑。
 
 ### 第 3 步：微调聊天适配器（可选，约 13 分钟，需有卡）
 
@@ -215,6 +217,7 @@ root-train/
 ├── env-deployment/                # 服务器环境配置与部署资料
 │   ├── setup_qwen_env.sh          #   一键：推理/微调环境 + 基座
 │   ├── setup_pyfeat_env.sh        #   一键：后端环境 + 权重 + 初始化 + RF 训练
+│   ├── setup_web_env.sh           #   一键：前端环境 + Node.js 20 + 前端依赖
 │   └── 部署手册-新AutoDL实例.md    #   分步部署手册（含每步验证点）
 ├── ai-psy/                        # 网站主项目（详见 ai-psy/README.md）
 │   ├── server/                    # Flask 后端：api/ services/ models/ Agent/RAG
