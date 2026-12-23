@@ -1,8 +1,13 @@
 # -*- coding: utf-8 -*-
-"""RAG 服务：文章/内置知识切条、向量化入库与余弦检索。
+"""RAG 服务：文章/内置知识切条、向量化入库与混合检索。
 
-设计：所有切片统一存 rag_chunk 表，source_type + source_id 标识来源，
-检索用 pgvector 余弦距离；向量由独立的 BGE-M3 服务生成（见 embedding.py）。
+设计：所有切片统一存 rag_chunk 表，source_type + source_id 标识来源。
+检索为双路召回 + RRF 融合 + 启发式重排：
+  1) 向量通道：pgvector 余弦距离（语义相似，长句/口语强）；
+  2) 关键词通道：jieba 分词后对 tokens 列做包含匹配（术语/量表名/号码强）；
+  3) RRF（Reciprocal Rank Fusion）合并两路榜单，再用
+     「向量分 + 关键词命中率」加权微调排序。
+嵌入服务不可用时自动降级为纯关键词检索，检索能力不中断。
 """
 import html as html_module
 import re
@@ -19,6 +24,49 @@ from .knowledge_seed import KNOWLEDGE_ITEMS
 _HTML_BLOCK_TAG_RE = re.compile(r"(?i)<(?:br|/p|/h[1-6]|/li|/div|/section)[^>]*>")
 _HTML_TAG_RE = re.compile(r"<[^>]+>")
 _MIN_CHUNK_SIZE = 1
+
+# RRF 平滑常数：业界经验值 60，避免头部名次差距被无限放大
+_RRF_K = 60
+# 每路召回候选数 = limit * 该系数，给融合与重排留调整空间
+_CANDIDATE_FACTOR = 3
+# 重排权重：语义分为主、词面命中为辅（与两路召回的可靠性一致）
+_VECTOR_WEIGHT = 0.6
+_KEYWORD_WEIGHT = 0.4
+
+# jieba 导入失败（极端裁剪环境）时关键词通道自动关闭，仅走向量
+try:
+    import jieba  # noqa: N813
+    _JIEBA_OK = True
+except ImportError:
+    jieba = None
+    _JIEBA_OK = False
+
+# 关键词过滤：单字（"的/了/吗"噪音大）与高频停用词不进关键词通道
+_STOPWORDS = {
+    "怎么", "如何", "什么", "为什么", "可以", "需要", "有没有", "是不是",
+    "一个", "一些", "这个", "那个", "以及", "或者", "但是", "因为", "所以",
+    "如果", "进行", "可能", "应该", "时候", "自己", "我们", "你们", "他们",
+}
+
+
+def _tokenize(text: str) -> str:
+    """jieba 分词为空格串（存 tokens 列）；jieba 不可用时退回原文。"""
+    if not _JIEBA_OK:
+        return text or ""
+    return " ".join(w for w in jieba.cut(text or "") if w.strip())
+
+
+def _query_keywords(query: str) -> list[str]:
+    """查询分词并过滤停用词/单字，去重保序；剩余为空时回退整串（保证有词可查）。"""
+    if not _JIEBA_OK or not query:
+        return []
+    words = []
+    for word in jieba.cut(query):
+        word = word.strip()
+        if len(word) < 2 or word in _STOPWORDS or word in words:
+            continue
+        words.append(word)
+    return words[:8] or ([query.strip()] if query.strip() else [])
 
 
 def chunk_text(text: str, size: int = Config.RAG_CHUNK_SIZE,
@@ -99,6 +147,7 @@ def index_document(source_type: str, source_id: str, title: str, text: str) -> i
                 chunk_index=index,
                 content=chunk,
                 embedding=vector,
+                tokens=_tokenize(f"{title or ''}\n{chunk}"),
                 created_at=created_at,
             )
             for index, (chunk, vector) in enumerate(zip(chunks, vectors))
@@ -132,23 +181,13 @@ def remove_article(article_id: str) -> None:
     db.session.commit()
 
 
-def search(query: str, top_k: int = Config.RAG_TOP_K) -> list[dict]:
-    """向量检索：余弦距离升序取 top_k，score = 1 - distance。
-
-    嵌入服务不可用时直接抛 EmbeddingError，由上层决定降级策略。
-    """
-    query = (query or "").strip()
-    if not query:
-        return []
-    limit = max(1, int(top_k))
-    vector = embed_query(query)
+def _vector_candidates(vector, limit: int) -> list[dict]:
+    """向量通道：余弦距离升序，score = 1 - distance。"""
     distance = RagChunk.embedding.cosine_distance(vector)
     rows = db.session.execute(
         select(
-            RagChunk.title,
-            RagChunk.content,
-            RagChunk.source_type,
-            RagChunk.source_id,
+            RagChunk.id, RagChunk.title, RagChunk.content,
+            RagChunk.source_type, RagChunk.source_id,
             distance.label("distance"),
         )
         .order_by(distance)
@@ -156,14 +195,129 @@ def search(query: str, top_k: int = Config.RAG_TOP_K) -> list[dict]:
     ).all()
     return [
         {
-            "title": row.title,
-            "content": row.content,
-            "source_type": row.source_type,
-            "source_id": row.source_id,
-            "score": round(1 - float(row.distance), 4),
+            "id": row.id, "title": row.title, "content": row.content,
+            "source_type": row.source_type, "source_id": row.source_id,
+            "vector_score": round(1 - float(row.distance), 4),
         }
         for row in rows
     ]
+
+
+def _keyword_candidates(keywords: list[str], limit: int) -> list[dict]:
+    """关键词通道：tokens 列多词 OR 召回，按命中词数排序。
+
+    切片表数据量小（数百行），LIKE 全表扫描即可，无需 GIN/tsvector；
+    命中词数在 Python 侧统计，避免 SQL 拼接复杂度。
+    """
+    if not keywords:
+        return []
+    conditions = [RagChunk.tokens.contains(word) for word in keywords]
+    rows = db.session.execute(
+        select(
+            RagChunk.id, RagChunk.title, RagChunk.content,
+            RagChunk.source_type, RagChunk.source_id, RagChunk.tokens,
+        )
+        .where(db.or_(*conditions))
+        .limit(limit * 4)  # 多取一些再按命中数排序
+    ).all()
+    scored = []
+    for row in rows:
+        hit = [w for w in keywords if w in (row.tokens or "")]
+        if not hit:
+            continue
+        scored.append({
+            "id": row.id, "title": row.title, "content": row.content,
+            "source_type": row.source_type, "source_id": row.source_id,
+            "keyword_hits": hit,
+            "keyword_score": round(len(hit) / len(keywords), 4),
+        })
+    scored.sort(key=lambda item: (-item["keyword_score"], item["id"]))
+    return scored[:limit]
+
+
+def search(query: str, top_k: int = Config.RAG_TOP_K) -> list[dict]:
+    """混合检索：向量 + 关键词双路召回 -> RRF 融合 -> 加权重排取 top_k。
+
+    嵌入服务不可用时降级为纯关键词检索（不再向上抛错）；
+    两路都无结果才抛 EmbeddingError，交由上层决定提示文案。
+    返回结构与旧版一致（title/content/source_type/source_id/score），
+    新增 matched_keywords 便于前端展示命中依据。
+    """
+    query = (query or "").strip()
+    if not query:
+        return []
+    limit = max(1, int(top_k))
+    candidates = limit * _CANDIDATE_FACTOR
+
+    keywords = _query_keywords(query)
+    vector_rows: list[dict] = []
+    embed_error: Exception | None = None
+    try:
+        vector_rows = _vector_candidates(embed_query(query), candidates)
+    except Exception as exc:
+        embed_error = exc
+
+    keyword_rows = _keyword_candidates(keywords, candidates)
+
+    if embed_error is not None and not keyword_rows:
+        raise embed_error
+
+    # RRF 融合：score = Σ 1/(K + rank)，两路名次都参与
+    fused: dict[int, dict] = {}
+    for rank, row in enumerate(vector_rows):
+        item = fused.setdefault(row["id"], {**row, "rrf": 0.0, "keyword_hits": []})
+        item["rrf"] += 1.0 / (_RRF_K + rank + 1)
+    for rank, row in enumerate(keyword_rows):
+        item = fused.setdefault(row["id"], {
+            **row, "rrf": 0.0, "vector_score": 0.0,
+        })
+        item["rrf"] += 1.0 / (_RRF_K + rank + 1)
+        item["keyword_hits"] = row.get("keyword_hits") or []
+        item["keyword_score"] = row.get("keyword_score", 0.0)
+
+    # 启发式重排：RRF 主序，向量分与关键词命中率加权微调（打破并列、贴近真实相关性）
+    results = []
+    for item in fused.values():
+        tune = (_VECTOR_WEIGHT * item.get("vector_score", 0.0)
+                + _KEYWORD_WEIGHT * item.get("keyword_score", 0.0))
+        results.append({
+            "title": item["title"],
+            "content": item["content"],
+            "source_type": item["source_type"],
+            "source_id": item["source_id"],
+            "score": round(item["rrf"] + tune * 0.01, 6),
+            "matched_keywords": item.get("keyword_hits") or [],
+        })
+    results.sort(key=lambda row: -row["score"])
+    return results[:limit]
+
+
+def backfill_tokens(batch: int = 200) -> int:
+    """存量切片幂等回填分词列（仅处理 tokens IS NULL 的行）；返回回填条数。
+
+    启动自愈调用：加列迁移后旧行 tokens 为空，关键词通道对它们失效，
+    分批回填避免一次性占用过长事务。
+    """
+    if not _JIEBA_OK:
+        return 0
+    total = 0
+    while True:
+        rows = db.session.execute(
+            select(RagChunk.id, RagChunk.title, RagChunk.content)
+            .where(RagChunk.tokens.is_(None))
+            .limit(batch)
+        ).all()
+        if not rows:
+            break
+        for row in rows:
+            db.session.execute(
+                RagChunk.__table__.update()
+                .where(RagChunk.__table__.c.id == row.id)
+                .values(tokens=_tokenize(f"{row.title or ''}\n{row.content or ''}"))
+            )
+        db.session.commit()
+        total += len(rows)
+    return total
 
 
 def reindex_all() -> int:

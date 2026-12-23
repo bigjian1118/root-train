@@ -28,9 +28,12 @@ GATEWAY_PORT = int(os.environ.get("PYFEAT_PORT", "8002"))
 MAX_UPLOAD_BYTES = 50 * 1024 * 1024
 VIDEO_EXTENSIONS = (".webm", ".mp4", ".mov")
 
-# 与 rf/predictor.py 的 VIDEO_AU_COLS / VIDEO_EMOTION_COLS 保持一致
+# AU 列与 rf/predictor.py 的 VIDEO_AU_COLS 保持一致
 AU_COLUMNS = ["AU01", "AU04", "AU06", "AU12", "AU15", "AU20", "AU25", "AU45"]
-EMOTION_COLUMNS = ["anger", "disgust", "fear", "happiness", "sadness", "surprise"]
+# py-feat 实际输出 7 类（含 neutral 平静），neutral 必须保留：
+# 否则平静表情下六类概率都趋近 0，页面全显 0%，且投票平票会误判成首个类别（愤怒）。
+# 注意：rf/predictor.py 的特征仍只取前 6 类，新增 neutral 不影响模型输入维度。
+EMOTION_COLUMNS = ["anger", "disgust", "fear", "happiness", "sadness", "surprise", "neutral"]
 
 # 前端会展示 label，沿用旧版四项中文说明；其余 AU 不下发 label
 AU_LABELS = {
@@ -52,7 +55,7 @@ SMILE_AU06_THRESHOLD = 0.2
 EXTRACT_FPS = int(os.environ.get("PYFEAT_EXTRACT_FPS", "2"))
 FRAME_EXTRACT_TIMEOUT_SECONDS = 120
 
-# 单次分析帧数上限：CPU 约 1.5~3.8s/帧，反向代理约 60s 会掐断连接，
+# 单次分析帧数上限：CPU 约 1.5~3.8s/帧，AutoDL 自定义服务反向代理约 60s 会掐断连接，
 # 10 帧（约 20~30s）最稳；抽帧超出该数时均匀降采样。
 MAX_ANALYZE_FRAMES = int(os.environ.get("PYFEAT_MAX_FRAMES", "10"))
 
@@ -223,10 +226,18 @@ def _column_float(face_df, name: str):
 
 
 def _aggregate_au(face_df) -> dict:
-    """8 个关注 AU 的均值/最大值；py-feat 缺失的 AU（如 AU45）补 0。"""
+    """8 个关注 AU 的均值/最大值；py-feat 缺失的 AU（如 AU45）补 0。
+
+    列名回退：优先 OpenFace 强度列 AUxx_r（0~1 归一化口径）；缺失时回退
+    py-feat xgb/svm 的 presence 列 AUxx（同为 0~1 概率）。
+    历史坑点：py-feat 0.6+ 配 au_model=xgb 只输出 presence 列，只按 AUxx_r
+    取值会全部落空，导致生理指标整块恒为 0。
+    """
     au = {}
     for name in AU_COLUMNS:
         values = _column_float(face_df, f"{name}_r")
+        if values is None:
+            values = _column_float(face_df, name)
         mean = round(float(values.mean()), 3) if values is not None and len(values) else 0.0
         peak = round(float(values.max()), 3) if values is not None and len(values) else 0.0
         item = {"mean": mean, "max": peak}
@@ -237,7 +248,7 @@ def _aggregate_au(face_df) -> dict:
 
 
 def _aggregate_emotions(face_df) -> dict:
-    """6 类基本情绪均值；缺列按 0 处理，保证前端图表字段齐全。"""
+    """7 类基本情绪（含 neutral）均值；缺列按 0 处理，保证前端图表字段齐全。"""
     emotions = {}
     for name in EMOTION_COLUMNS:
         values = _column_float(face_df, name)
@@ -246,7 +257,11 @@ def _aggregate_emotions(face_df) -> dict:
 
 
 def _dominant_emotion(face_df, au: dict):
-    """逐帧取最大概率情绪投票，AU12/AU06 达标时覆盖为 happiness（规则同 predictor）。"""
+    """逐帧取最大概率情绪投票（含 neutral），AU12/AU06 达标时覆盖为 happiness。
+
+    无效数据兜底：所有情绪概率恒为 0 时，argmax 平票会取到首个 key（anger），
+    造成"主导情绪=愤怒"的假象，此时返回 unknown 而不是误标。
+    """
     votes = {}
     emotion_cols = {}
     for name in EMOTION_COLUMNS:
@@ -262,6 +277,11 @@ def _dominant_emotion(face_df, au: dict):
             votes[top] = votes.get(top, 0) + 1
 
     dominant = max(votes, key=votes.get) if votes else "unknown"
+    if dominant != "unknown":
+        top_values = _column_float(face_df, dominant)
+        # 该情绪在所有帧上都无任何正概率 => 模型输出无效，不能当作真实判定
+        if top_values is None or float(top_values.abs().max()) <= 0:
+            dominant = "unknown"
     smile = (
         au.get("AU12", {}).get("mean", 0.0) >= SMILE_AU12_THRESHOLD
         and au.get("AU06", {}).get("mean", 0.0) >= SMILE_AU06_THRESHOLD

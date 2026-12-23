@@ -2,7 +2,10 @@
 """全量测试数据填充脚本（可重复执行，不改动任何表结构与业务代码）。
 
 运行方式（项目根目录）：
-    runtime\\venv\\Scripts\\python.exe app\\seed_test_data.py
+    runtime\\venv\\Scripts\\python.exe app\\seed_test_data.py          # 交互确认
+    runtime\\venv\\Scripts\\python.exe app\\seed_test_data.py --force  # 跳过确认
+
+注意：本脚本为 20 人精简测试数据；完整演示数据（6 教师 / 68 学生 / 5 班级）请用 seed_60_accounts.py。
 
 说明：
   1. 项目实际数据库为 PostgreSQL（不是 SQLite），连接串取自 server.config.Config；
@@ -679,7 +682,23 @@ def _seed_conversations(teachers: list[dict], students: list[dict]) -> tuple[int
     return conversation_count, message_count
 
 
+def _confirm_overwrite() -> bool:
+    """破坏性重建前的二次确认；--force 可跳过，非交互环境默认取消。"""
+    if "--force" in sys.argv:
+        return True
+    print("[警告] 将清空并重建学生/教师/报告/预约/会话等业务数据。")
+    try:
+        answer = input("输入 YES 继续（其它任意输入取消）：").strip()
+    except EOFError:
+        return False
+    return answer.upper() == "YES"
+
+
 def main() -> None:
+    if not _confirm_overwrite():
+        print("已取消，未做任何修改。")
+        return
+
     app = Flask(__name__)
     app.config.from_object(Config)
     db.init_app(app)

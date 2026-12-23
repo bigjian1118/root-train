@@ -27,6 +27,21 @@ export function formatTimestamp(value: number | null | undefined): string {
   )}:${pad2(date.getMinutes())}`;
 }
 
+/** 在指定选区插入文本（语音输入等场景），返回新值与插入后的光标位置。 */
+export function insertAtSelection(
+  value: string,
+  text: string,
+  start: number | null,
+  end: number | null,
+): { next: string; cursor: number } {
+  const from = Math.min(Math.max(0, start ?? value.length), value.length);
+  const to = Math.min(Math.max(from, end ?? from), value.length);
+  return {
+    next: `${value.slice(0, from)}${text}${value.slice(to)}`,
+    cursor: from + text.length,
+  };
+}
+
 /** 列表卡片用短日期 MM-DD；同年内容无需展示年份。 */
 export function formatShortDate(value: number | null | undefined): string {
   if (value == null || value === 0 || Number.isNaN(value)) {

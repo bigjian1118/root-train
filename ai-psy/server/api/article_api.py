@@ -3,7 +3,7 @@
 import html
 
 from flask import Blueprint, current_app, jsonify, request
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, or_, select
 
 from ..extensions import db
 from ..models import Article, now_ms
@@ -18,6 +18,18 @@ _DEFAULT_PAGE_SIZE = 6
 _DEFAULT_TEACHER_PAGE_SIZE = 10
 _MAX_PAGE_SIZE = 50
 _SEED_ID_PREFIX = "seed-"
+_DEFAULT_CATEGORY = "未分类"
+_MAX_CATEGORY_LENGTH = 20
+
+
+def _parse_category(raw: object, fallback: str | None = None) -> tuple[str, str | None]:
+    """规范化文章类别：留空回落到 fallback 或「未分类」，超长返回错误提示。"""
+    value = str(raw).strip() if raw is not None else ""
+    if not value:
+        return (fallback or _DEFAULT_CATEGORY), None
+    if len(value) > _MAX_CATEGORY_LENGTH:
+        return "", f"文章类别不能超过 {_MAX_CATEGORY_LENGTH} 个字"
+    return value, None
 
 
 def _plain_text_to_html(text: str) -> str:
@@ -43,6 +55,7 @@ def _article_public_dict(article: Article) -> dict:
         "cover": article.cover or "",
         "title": article.title,
         "summary": article.summary or "",
+        "category": article.category or _DEFAULT_CATEGORY,
         "content": _plain_text_to_html(article.content or ""),
         "created_at": _to_seconds(article.created_at),
         # source 为空的是内置 seed 文章，用默认权威来源标注
@@ -56,6 +69,7 @@ def _article_teacher_dict(article: Article) -> dict:
         "id": article.id,
         "title": article.title,
         "summary": article.summary or "",
+        "category": article.category or _DEFAULT_CATEGORY,
         "content": article.content or "",
         "source": article.source or "",
         "author": article.author or "",
@@ -97,17 +111,39 @@ def list_articles():
     except (TypeError, ValueError):
         return jsonify({"error": "分页参数不合法"}), 400
 
-    where = Article.is_active == 1
-    total = db.session.scalar(select(func.count()).select_from(Article).where(where)) or 0
+    keyword = (request.args.get("q") or "").strip()
+    category = (request.args.get("category") or "").strip()
+    conditions = [Article.is_active == 1]
+    if category:
+        conditions.append(Article.category == category)
+    if keyword:
+        pattern = f"%{keyword}%"
+        conditions.append(or_(
+            Article.title.ilike(pattern),
+            Article.summary.ilike(pattern),
+            Article.content.ilike(pattern),
+        ))
+    total = (
+        db.session.scalar(select(func.count()).select_from(Article).where(*conditions)) or 0
+    )
     rows = db.session.scalars(
         select(Article)
-        .where(where)
+        .where(*conditions)
         .order_by(Article.created_at.desc())
         .limit(page_size)
         .offset((page - 1) * page_size)
     ).all()
+    # 学生端筛选项：返回全部上架文章出现过的类别，不受当前搜索/分类条件影响
+    category_rows = db.session.scalars(
+        select(Article.category).where(Article.is_active == 1).distinct()
+    ).all()
+    categories = sorted({
+        (value or _DEFAULT_CATEGORY).strip() or _DEFAULT_CATEGORY
+        for value in category_rows
+    })
     return jsonify({
         "articles": [_article_public_dict(row) for row in rows],
+        "categories": categories,
         "total": total,
         "page": page,
         "page_size": page_size,
@@ -165,10 +201,13 @@ def create_article():
     content = (data.get("content") or "").strip()
     summary = (data.get("summary") or "").strip()
     source = (data.get("source") or "").strip()
+    category, category_error = _parse_category(data.get("category"))
     if not title:
         return jsonify({"error": "文章标题不能为空"}), 400
     if not content:
         return jsonify({"error": "文章正文不能为空"}), 400
+    if category_error:
+        return jsonify({"error": category_error}), 400
 
     timestamp = now_ms()
     article = Article(
@@ -176,6 +215,7 @@ def create_article():
         cover=None,
         title=title,
         summary=summary,
+        category=category,
         content=content,
         source=source or None,
         author=user.get("name"),
@@ -211,6 +251,12 @@ def update_article(article_id: str):
     article = db.session.get(Article, article_id)
     if not article:
         return jsonify({"error": "文章不存在"}), 404
+    # 兼容未提交 category 的旧调用：保留原分类；显式提交空值回落到原分类/未分类
+    if "category" in data:
+        category, category_error = _parse_category(data.get("category"), article.category)
+        if category_error:
+            return jsonify({"error": category_error}), 400
+        article.category = category
     article.title = title
     article.summary = summary
     article.content = content

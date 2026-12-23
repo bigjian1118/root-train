@@ -1,10 +1,8 @@
 'use client';
 
-import { ArrowLeft } from 'lucide-react';
-import { useRouter } from 'next/navigation';
 import { useEffect, type ReactNode } from 'react';
 
-import { Button } from '@/components/ui/button';
+import { BackButton } from '@/components/business/back-button';
 import { cn } from '@/lib/utils';
 
 interface DetailPageShellProps {
@@ -29,27 +27,11 @@ interface DetailPageShellProps {
 export function DetailPageShell({
   title, description, actions, footer, fallbackHref = '/', children, className,
 }: DetailPageShellProps) {
-  const router = useRouter();
-
-  // 直达链接（history.state.idx 为空）时 back() 无效，需回退到固定列表路径。
-  const hasHistory = typeof window !== 'undefined' && (window.history.state?.idx ?? 0) > 0;
-
-  const handleBack = () => {
-    if (hasHistory) {
-      router.back();
-      return;
-    }
-    router.replace(fallbackHref);
-  };
-
   return (
     <div className="min-h-screen">
       <header className="sticky top-0 z-40 border-b border-brand-sky/15 bg-topbar backdrop-blur-[4px]">
         <div className="mx-auto flex min-h-16 max-w-6xl items-center gap-3 px-4 py-3 sm:px-6">
-          <Button variant="outline" size="sm" onClick={handleBack} className="shrink-0">
-            <ArrowLeft className="h-4 w-4" />
-            返回
-          </Button>
+          <BackButton fallbackHref={fallbackHref} className="shrink-0" />
           <div className="min-w-0 flex-1">
             <h1 className="truncate text-base font-bold tracking-tight sm:text-lg">{title}</h1>
             {description ? (

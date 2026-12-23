@@ -2,11 +2,11 @@
 
 > 适用场景:在一台全新的 AutoDL 有卡实例(RTX 4090 24GB)上从零部署「心晴」校园 AI 心理健康测评系统全系统。
 > 数据策略:全新初始化——建空库、重训随机森林、仅下载 bf16 基座;不迁移旧数据。
-> 依据:`ai-psy/README.md` v4.1 快速开始。
+> 依据:`ai-psy/README.md` v4.2 快速开始。
 >
 > **v4.0 迁移说明**:旧单文件 `app.py` / `config.py` / `create_db.py` / `start_all.sh` / `static/` 已移除。
 > 后端改为 `server/` 分层实现 + PostgreSQL(pgvector),前端改为 `web/`(Next.js)。
-> 本文的环境准备部分(conda、py-feat 权重、bf16 基座)仍完全适用;建库与启动命令已按 v4.1 更新。
+> 本文的环境准备部分(conda、py-feat 权重、bf16 基座)仍完全适用;建库与启动命令已按 v4.2 更新。
 
 ## 一键部署(可选,覆盖第 2~4 步的环境与初始化)
 

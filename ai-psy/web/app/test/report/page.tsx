@@ -40,7 +40,8 @@ import { useAuthStore } from '@/store/use-auth-store';
 const STORAGE_KEY = 'scl90_report';
 
 const PAGE_CLASS = 'min-h-screen px-0 pb-0 pt-[12px]';
-const HEAD_NAV_CLASS = 'mb-[12px] flex flex-wrap items-center gap-[12px] px-[24px]';
+// 侧边栏改为 fixed 后覆盖到视口顶部，head-nav 需抬高层级，保证「返回上一页/返回首页」始终可点
+const HEAD_NAV_CLASS = 'relative z-10 mb-[12px] flex flex-wrap items-center gap-[12px] px-[24px]';
 
 // 生成状态轮询间隔：3s 足够感知完成，同时避免高频请求压后端
 const STATUS_POLL_MS = 3000;
@@ -409,7 +410,7 @@ function pickNearestFace(
 
 function InfoRow({ label, value }: { label: string; value: string }) {
   return (
-    <div className="aic-report-info-row">
+    <div className="ui-report-info-row">
       <span className="ik">{label}</span>
       <span className="iv">{value || '—'}</span>
     </div>
@@ -460,7 +461,8 @@ function ReportGenerationPanel({ reportId }: { reportId: string }) {
     void queryClient.invalidateQueries({ queryKey: ['student', 'face-reports'] });
   }, [isCompleted, queryClient]);
 
-  const goToReportList = () => {
+  // 生成面板渲染在本页（可能带 ?pending= 参数）：去掉参数即回到报告正文视图
+  const goToReportView = () => {
     clearReportUnread();
     router.replace('/test/report');
   };
@@ -496,34 +498,34 @@ function ReportGenerationPanel({ reportId }: { reportId: string }) {
   };
 
   return (
-    <section className="aic-glass aic-gen-panel">
+    <section className="ui-glass ui-gen-panel">
       {isProcessing ? (
         <>
-          <div className="aic-spinner" style={{ margin: '0 auto 20px' }} />
+          <div className="ui-spinner" style={{ margin: '0 auto 20px' }} />
           <h1>报告生成中…</h1>
-          <p className="aic-gen-text">
+          <p className="ui-gen-text">
             后台正在生成报告，您可关闭页面或切换其他功能，
             <br />
             生成完成后可在「我的心理测试报告」中查看。
           </p>
-          {eta ? <p className="aic-gen-eta">预计还需约 {eta} 秒</p> : null}
+          {eta ? <p className="ui-gen-eta">预计还需约 {eta} 秒</p> : null}
         </>
       ) : null}
 
       {isCompleted ? (
         <>
           <h1>✅ 报告已生成完成</h1>
-          <p className="aic-gen-text">
-            文本报告已生成完成，前往「我的心理测试报告」查看详情。
+          <p className="ui-gen-text">
+            文本报告已生成完成，点击下方按钮即可查看完整报告。
             <br />
             若你已完成视频检测，AI 综合报告会自动在后台生成，
-            完成后可在报告中心的「AI 综合分析」中查看。
+            完成后在本页刷新即可查看。
           </p>
-          <div className="aic-gen-actions">
-            <button type="button" className="aic-btn aic-btn-primary" onClick={goToReportList}>
+          <div className="ui-gen-actions">
+            <button type="button" className="ui-btn ui-btn-primary" onClick={goToReportView}>
               查看报告 →
             </button>
-            <Link href="/test" className="aic-btn aic-btn-ghost">再测一次</Link>
+            <Link href="/test" className="ui-btn ui-btn-ghost">再测一次</Link>
           </div>
         </>
       ) : null}
@@ -531,34 +533,34 @@ function ReportGenerationPanel({ reportId }: { reportId: string }) {
       {isFailed ? (
         <>
           <h1>⚠️ 报告生成失败</h1>
-          <p className="aic-gen-text">
+          <p className="ui-gen-text">
             报告未能生成完成，已提交的数据不会残留，可点击「重新生成」再次尝试。
           </p>
-          {errorText ? <div className="aic-gen-error">{errorText}</div> : null}
-          {retryError ? <div className="aic-gen-error">{retryError}</div> : null}
-          <div className="aic-gen-actions">
+          {errorText ? <div className="ui-gen-error">{errorText}</div> : null}
+          {retryError ? <div className="ui-gen-error">{retryError}</div> : null}
+          <div className="ui-gen-actions">
             {pending ? (
               <button
                 type="button"
-                className="aic-btn aic-btn-primary"
+                className="ui-btn ui-btn-primary"
                 onClick={() => void handleRetry()}
                 disabled={retrying}
               >
                 {retrying ? '正在重新提交…' : '重新生成'}
               </button>
             ) : (
-              <Link href="/test" className="aic-btn aic-btn-primary">重新测评</Link>
+              <Link href="/test" className="ui-btn ui-btn-primary">重新测评</Link>
             )}
             <button
               type="button"
-              className="aic-btn aic-btn-ghost"
+              className="ui-btn ui-btn-ghost"
               onClick={() => void statusQuery.refetch()}
             >
               刷新状态
             </button>
-            <button type="button" className="aic-btn aic-btn-ghost" onClick={goToReportList}>
-              返回报告列表
-            </button>
+            <Link href="/profile" className="ui-btn ui-btn-ghost">
+              返回个人中心
+            </Link>
           </div>
         </>
       ) : null}
@@ -671,7 +673,7 @@ function ReportContent({ initial }: { initial: ActiveReportView | null }) {
       router.back();
       return;
     }
-    router.replace('/student/reports');
+    router.replace('/profile');
   };
 
   const handleSelectHistory = (reportId: string) => {
@@ -685,11 +687,11 @@ function ReportContent({ initial }: { initial: ActiveReportView | null }) {
   };
 
   const renderSkeleton = () => (
-    <div className="aic-rpt-full">
-      <aside className="aic-rpt-side aic-glass">
+    <div className="ui-rpt-full">
+      <aside className="ui-rpt-side ui-glass">
         <LoadingSkeleton rows={6} />
       </aside>
-      <div className="aic-rpt-body">
+      <div className="ui-rpt-body">
         <LoadingSkeleton rows={8} />
       </div>
     </div>
@@ -706,19 +708,19 @@ function ReportContent({ initial }: { initial: ActiveReportView | null }) {
     }
     if (loadError) {
       return (
-        <section className="aic-empty-panel">
-          <h1 className="aic-report-title">报告加载失败</h1>
+        <section className="ui-empty-panel">
+          <h1 className="ui-report-title">报告加载失败</h1>
           <p className="sub">{loadError}</p>
           <div className="flex flex-wrap justify-center gap-3">
             <button
               type="button"
-              className="aic-btn aic-btn-primary"
+              className="ui-btn ui-btn-primary"
               onClick={() => void detailQuery.refetch()}
             >
               重新加载
             </button>
-            <Link href="/student/reports" className="aic-btn aic-btn-ghost">
-              返回报告列表
+            <Link href="/profile" className="ui-btn ui-btn-ghost">
+              返回个人中心
             </Link>
           </div>
         </section>
@@ -726,11 +728,11 @@ function ReportContent({ initial }: { initial: ActiveReportView | null }) {
     }
     // 无任何历史报告（且无 sessionStorage 初值）：空状态引导去测评
     return (
-      <section className="aic-empty-panel">
-        <h1 className="aic-report-title">暂无测评结果</h1>
+      <section className="ui-empty-panel">
+        <h1 className="ui-report-title">暂无测评结果</h1>
         <p className="sub">你还没有完成过心理测评，先做一次测评，这里会生成你的专属报告。</p>
         <div className="flex flex-wrap justify-center gap-3">
-          <Link href="/test" className="aic-btn aic-btn-primary">
+          <Link href="/test" className="ui-btn ui-btn-primary">
             去参加测评 →
           </Link>
         </div>
@@ -786,10 +788,10 @@ function ReportContent({ initial }: { initial: ActiveReportView | null }) {
   const hasVideo = Boolean(selectedFace);
 
   return (
-    <div className="aic-rpt-full">
+    <div className="ui-rpt-full">
       {/* 左侧粘性侧边栏：基础信息 / 历史记录 / 综合状态趋势（无额外操作按钮） */}
-      <aside className="aic-rpt-side aic-glass">
-        <div className="aic-report-info-rows">
+      <aside className="ui-rpt-side ui-glass">
+        <div className="ui-report-info-rows">
           <InfoRow label="姓名" value={storeUser?.name || '—'} />
           <InfoRow label="性别" value="—" />
           <InfoRow label="年龄" value="—" />
@@ -798,12 +800,12 @@ function ReportContent({ initial }: { initial: ActiveReportView | null }) {
           <InfoRow label="检测时间" value={time || '—'} />
         </div>
 
-        <hr className="aic-grad-divider" style={{ alignSelf: 'stretch' }} />
+        <hr className="ui-grad-divider" style={{ alignSelf: 'stretch' }} />
 
         <h3 style={{ fontSize: 15, color: '#5b7688', alignSelf: 'flex-start', marginBottom: 8 }}>
           历史检测记录
         </h3>
-        <ul className="aic-report-history-list">
+        <ul className="ui-report-history-list">
           {history.length === 0 ? (
             <li className="h-empty">暂无历史记录</li>
           ) : (
@@ -857,8 +859,8 @@ function ReportContent({ initial }: { initial: ActiveReportView | null }) {
 
         {trendPoints.length >= 2 && (
           <>
-            <hr className="aic-grad-divider" style={{ alignSelf: 'stretch' }} />
-            <div className="aic-report-chart-panel" style={{ width: '100%', padding: '12px 10px 6px' }}>
+            <hr className="ui-grad-divider" style={{ alignSelf: 'stretch' }} />
+            <div className="ui-report-chart-panel" style={{ width: '100%', padding: '12px 10px 6px' }}>
               <h3 style={{ fontSize: 14, marginBottom: 4 }}>综合状态趋势</h3>
               <TrendChart points={trendPoints} />
             </div>
@@ -867,12 +869,12 @@ function ReportContent({ initial }: { initial: ActiveReportView | null }) {
       </aside>
 
       {/* 右侧主内容区：标题栏 → 文本报告 → 视频报告 */}
-      <div className="aic-rpt-body">
+      <div className="ui-rpt-body">
         {/* 切换历史报告：轻量加载提示 + 失败可重试，不遮挡已有内容 */}
         {switching ? (
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12.5, color: '#3a9bd8' }}>
             <span
-              className="aic-spinner"
+              className="ui-spinner"
               style={{ width: 14, height: 14, borderWidth: 2, margin: 0 }}
             />
             正在加载该次报告…
@@ -887,7 +889,7 @@ function ReportContent({ initial }: { initial: ActiveReportView | null }) {
             <span>{loadError}</span>
             <button
               type="button"
-              className="aic-btn aic-btn-ghost"
+              className="ui-btn ui-btn-ghost"
               style={{ padding: '4px 12px' }}
               onClick={() => void detailQuery.refetch()}
             >
@@ -899,7 +901,7 @@ function ReportContent({ initial }: { initial: ActiveReportView | null }) {
         {/* 1. 顶部标题栏：左上返回 + 居中绿色主标题 + 居中元信息行 */}
         <section>
           <div
-            className="aic-rpt-titleline"
+            className="ui-rpt-titleline"
             style={{ position: 'relative', justifyContent: 'center' }}
           >
             <Button
@@ -914,17 +916,17 @@ function ReportContent({ initial }: { initial: ActiveReportView | null }) {
             </Button>
             <h1 style={{ color: '#2f7d52', fontSize: 24 }}>专属测评报告</h1>
           </div>
-          <p className="aic-rpt-subline">
+          <p className="ui-rpt-subline">
             测评人群：{activeView.scenarioName} | 提交时间：{time || '—'}
           </p>
         </section>
 
         {/* 2. 文本心理测试报告 */}
         <section style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-          <h2 className="aic-report-h2">📄 文本心理测试报告</h2>
+          <h2 className="ui-report-h2">📄 文本心理测试报告</h2>
 
           {/* 2.1 整体心理状态结论 */}
-          <div className="aic-glass aic-rpt-card">
+          <div className="ui-glass ui-rpt-card">
             <h3 style={{
               display: 'flex', alignItems: 'center', gap: 8,
               fontSize: 15, fontWeight: 700, color: '#c66a35', marginBottom: 10,
@@ -942,7 +944,7 @@ function ReportContent({ initial }: { initial: ActiveReportView | null }) {
 
           {/* 2.2 AI 个性化解读：状态简要说明与具体调整建议（左侧蓝色装饰边线） */}
           <div
-            className="aic-glass aic-rpt-card"
+            className="ui-glass ui-rpt-card"
             style={{ borderLeft: '5px solid #3a9bd8', borderRadius: '0 18px 18px 0' }}
           >
             <h3 style={{
@@ -954,23 +956,23 @@ function ReportContent({ initial }: { initial: ActiveReportView | null }) {
             </h3>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
               <div>
-                <h4 className="aic-report-h4">你的测评结果解读</h4>
+                <h4 className="ui-report-h4">你的测评结果解读</h4>
                 <div style={{ fontSize: 13.5, lineHeight: 1.95, color: '#2b4a5e' }}>
                   <MarkdownText content={textIntro || conclusionParagraph(gsi, hasCrisis)} />
                 </div>
               </div>
 
               <div>
-                <h4 className="aic-report-h4">状态简要说明</h4>
+                <h4 className="ui-report-h4">状态简要说明</h4>
                 <div style={{ fontSize: 13.5, lineHeight: 1.95, color: '#2b4a5e' }}>
                   <MarkdownText content={textStateNote || fallbackStateNote(attentionFactors)} />
                 </div>
               </div>
 
               <div>
-                <h4 className="aic-report-h4">具体调整建议</h4>
+                <h4 className="ui-report-h4">具体调整建议</h4>
                 <div
-                  className="aic-rpt-advice"
+                  className="ui-rpt-advice"
                   style={{ fontSize: 13.5, lineHeight: 1.95, color: '#2b4a5e' }}
                 >
                   <MarkdownText content={textAdvice || buildFallbackAdvice()} />
@@ -979,7 +981,7 @@ function ReportContent({ initial }: { initial: ActiveReportView | null }) {
               </div>
             </div>
 
-            <div className="aic-rpt-notice-bar">
+            <div className="ui-rpt-notice-bar">
               <p>本报告为AI辅助生成，仅供参考，不能替代专业心理诊断与治疗。</p>
               {hasCrisis ? (
                 <p className="whitespace-pre-line" style={{ color: '#b03a34', marginTop: 6 }}>
@@ -997,17 +999,17 @@ function ReportContent({ initial }: { initial: ActiveReportView | null }) {
               主导情绪：{EMOTION_CN[dominant] || '—'} | 检测时间：{faceTime || '—'}
             </p>
           ) : null}
-          <h2 className="aic-report-h2">🍃 面部状态与情绪结论 · 调整方向</h2>
+          <h2 className="ui-report-h2">🍃 面部状态与情绪结论 · 调整方向</h2>
 
           <div
-            className="aic-glass aic-rpt-card"
+            className="ui-glass ui-rpt-card"
             style={{ borderLeft: '5px solid #3a9bd8', borderRadius: '0 18px 18px 0' }}
           >
             {hasVideo ? (
               <>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
                   <div>
-                    <h4 className="aic-report-h4">状态描述</h4>
+                    <h4 className="ui-report-h4">状态描述</h4>
                     <div style={{ fontSize: 13.5, lineHeight: 1.95, color: '#2b4a5e' }}>
                       <MarkdownText
                         content={videoDescription
@@ -1018,10 +1020,10 @@ function ReportContent({ initial }: { initial: ActiveReportView | null }) {
                   </div>
 
                   <div>
-                    <h4 className="aic-report-h4">调整方向</h4>
+                    <h4 className="ui-report-h4">调整方向</h4>
                     {videoAdvice ? (
                       <div
-                        className="aic-rpt-advice"
+                        className="ui-rpt-advice"
                         style={{ fontSize: 13.5, lineHeight: 1.95, color: '#2b4a5e' }}
                       >
                         <MarkdownText content={videoAdvice} />
@@ -1040,7 +1042,7 @@ function ReportContent({ initial }: { initial: ActiveReportView | null }) {
                   </div>
                 </div>
 
-                <div className="aic-rpt-notice-bar">
+                <div className="ui-rpt-notice-bar">
                   <p>本报告基于面部表情的AI分析，仅供参考，不能替代专业心理评估。</p>
                 </div>
               </>

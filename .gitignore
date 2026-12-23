@@ -213,4 +213,6 @@ uploads/
 
 # Temporary files
 *.tmp
-  
+
+# 便携版自动生成的 HTTPS 证书与私钥（不入库）
+portable-windows/run/cert/

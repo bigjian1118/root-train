@@ -9,6 +9,7 @@ import { useMemo, useRef, useState } from 'react';
 import { AppShell } from '@/components/business/app-shell';
 import { AuthGuard } from '@/components/business/auth-guard';
 import { MaterialAiPanel } from '@/components/business/material-ai-panel';
+import { PicIcon } from '@/components/business/pic-icon';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/toast';
@@ -209,24 +210,27 @@ function MaterialsContent() {
       <div className="min-h-screen px-[24px] pb-[70px] pt-[20px]">
         {/* 顶部导航：旧版 back-link 文案为「返回个人中心」，指向 /profile */}
         <div className="mb-[14px] flex flex-wrap items-center gap-[10px]">
-          <button type="button" className="aic-back" onClick={() => router.back()}>
+          <button type="button" className="ui-back" onClick={() => router.back()}>
             ← 返回上一页
           </button>
-          <Link href="/profile" className="aic-back-link">
+          <Link href="/profile" className="ui-back-link">
             返回个人中心
           </Link>
         </div>
 
-        <h1 className="aic-page-title">📚 心理活动素材库</h1>
-        <p className="aic-tm-sub">
+        <h1 className="ui-page-title">
+          <PicIcon name="data_grid" className="ui-title-icon" color="#17abe3" size={28} />
+          心理活动素材库
+        </h1>
+        <p className="ui-tm-sub">
           班会方案 / 团体活动方案 / 心理科普PPT，全部教师可查看与下载，仅作为心理健康教育工作参考。
         </p>
 
         {/* 工具栏：搜索框 + 分类筛选 + 上传（旧版一行布局；AI 生成入口为新版新增，置于上传按钮左侧） */}
-        <div className="aic-tm-toolbar">
-          <div className="aic-tm-search-box">
+        <div className="ui-tm-toolbar">
+          <div className="ui-tm-search-box">
             <input
-              className="aic-tm-search"
+              className="ui-tm-search"
               value={keywordDraft}
               onChange={(event) => setKeywordDraft(event.target.value)}
               placeholder="🔍 搜索素材标题…"
@@ -235,7 +239,7 @@ function MaterialsContent() {
             {keywordDraft ? (
               <button
                 type="button"
-                className="aic-tm-search-clear"
+                className="ui-tm-search-clear"
                 title="清空"
                 onClick={() => {
                   setKeywordDraft('');
@@ -247,7 +251,7 @@ function MaterialsContent() {
             ) : null}
           </div>
           <select
-            className="aic-tm-category"
+            className="ui-tm-category"
             value={category}
             onChange={(event) => setCategory(event.target.value)}
             aria-label="筛选分类"
@@ -263,10 +267,10 @@ function MaterialsContent() {
           <Button size="sm" variant="outline" onClick={() => setKeyword(keywordDraft)}>
             搜索
           </Button>
-          <button type="button" className="aic-ta-btn aic-ta-btn-ghost" onClick={() => setAiOpen(true)}>
+          <button type="button" className="ui-ta-btn ui-ta-btn-ghost" onClick={() => setAiOpen(true)}>
             ✨ AI 智能生成方案
           </button>
-          <button type="button" className="aic-ta-btn aic-ta-btn-primary" onClick={() => setUploadOpen(true)}>
+          <button type="button" className="ui-ta-btn ui-ta-btn-primary" onClick={() => setUploadOpen(true)}>
             ⬆ 上传素材
           </button>
         </div>
@@ -284,33 +288,33 @@ function MaterialsContent() {
           </Alert>
         ) : null}
 
-        {materialsQuery.isLoading ? <div className="aic-tm-loading">加载中…</div> : null}
+        {materialsQuery.isLoading ? <div className="ui-tm-loading">加载中…</div> : null}
 
         {/* 素材卡片网格 */}
-        <div className="aic-tm-grid">
+        <div className="ui-tm-grid">
           {filteredMaterials.map((material) => (
-            <div key={material.material_id} className="aic-tm-card">
-              <div className="aic-tm-top">
-                <span className={`aic-tm-cat ${categoryClass(material.category)}`}>
+            <div key={material.material_id} className="ui-tm-card">
+              <div className="ui-tm-top">
+                <span className={`ui-tm-cat ${categoryClass(material.category)}`}>
                   {material.category}
                 </span>
               </div>
-              <div className="aic-tm-title">{material.title}</div>
-              {material.brief ? <div className="aic-tm-brief">{material.brief}</div> : null}
-              <div className="aic-tm-meta">
+              <div className="ui-tm-title">{material.title}</div>
+              {material.brief ? <div className="ui-tm-brief">{material.brief}</div> : null}
+              <div className="ui-tm-meta">
                 {`📎 ${material.file_name ?? '素材文件'} · 上传：${material.uploader_name ?? material.uploader ?? '—'} · ${material.upload_time ?? '—'}`}
               </div>
-              <div className="aic-tm-foot">
+              <div className="ui-tm-foot">
                 <button
                   type="button"
-                  className="aic-ta-btn aic-ta-btn-ghost"
+                  className="ui-ta-btn ui-ta-btn-ghost"
                   onClick={() => setDetailId(material.material_id)}
                 >
                   查看详情
                 </button>
                 <button
                   type="button"
-                  className="aic-ta-btn aic-ta-btn-primary"
+                  className="ui-ta-btn ui-ta-btn-primary"
                   onClick={() => void handleDownload(material.material_id)}
                 >
                   ⬇ 下载
@@ -322,26 +326,26 @@ function MaterialsContent() {
 
         {/* 空状态 */}
         {!materialsQuery.isLoading && filteredMaterials.length === 0 ? (
-          <div className="aic-tm-empty">暂无匹配的素材，点击右上角「上传素材」分享你的第一份方案吧。</div>
+          <div className="ui-tm-empty">暂无匹配的素材，点击右上角「上传素材」分享你的第一份方案吧。</div>
         ) : null}
 
         {/* 分页 */}
         {total > 0 ? (
-          <div className="aic-ta-pager">
+          <div className="ui-ta-pager">
             <button
               type="button"
-              className="aic-ta-page-btn"
+              className="ui-ta-page-btn"
               onClick={() => setPage((current) => Math.max(1, current - 1))}
               disabled={page <= 1}
             >
               ← 上一页
             </button>
-            <span className="aic-ta-page-info">
+            <span className="ui-ta-page-info">
               第 {page} / {totalPages} 页 · 共 {total} 份素材
             </span>
             <button
               type="button"
-              className="aic-ta-page-btn"
+              className="ui-ta-page-btn"
               onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
               disabled={page >= totalPages}
             >
@@ -354,49 +358,49 @@ function MaterialsContent() {
       {/* 素材详情弹窗（旧版 modal-mask + modal-panel 620px） */}
       {detailId ? (
         <div
-          className="aic-ta-modal-mask"
+          className="ui-ta-modal-mask"
           onClick={(event) => {
             if (event.target === event.currentTarget) {
               setDetailId(null);
             }
           }}
         >
-          <div className="aic-ta-modal-panel aic-tm-panel-detail">
-            <div className="aic-ta-modal-head">
+          <div className="ui-ta-modal-panel ui-tm-panel-detail">
+            <div className="ui-ta-modal-head">
               <h3>📄 素材详情</h3>
-              <button type="button" className="aic-ta-modal-close" onClick={() => setDetailId(null)}>
+              <button type="button" className="ui-ta-modal-close" onClick={() => setDetailId(null)}>
                 ✕
               </button>
             </div>
-            <div className="aic-tm-detail-body">
+            <div className="ui-tm-detail-body">
               {detailQuery.isPending ? (
-                <div className="aic-tm-detail-meta">加载中…</div>
+                <div className="ui-tm-detail-meta">加载中…</div>
               ) : detailQuery.data ? (
                 <>
-                  <div className="aic-tm-detail-title">{detailQuery.data.title}</div>
-                  <span className="aic-tm-detail-chip">{detailQuery.data.category}</span>
-                  <div className="aic-tm-detail-meta">
+                  <div className="ui-tm-detail-title">{detailQuery.data.title}</div>
+                  <span className="ui-tm-detail-chip">{detailQuery.data.category}</span>
+                  <div className="ui-tm-detail-meta">
                     {`📎 ${detailQuery.data.file_name ?? '素材文件'}（${formatBytes(detailQuery.data.file_size)}）`}
                     <br />
                     {`上传：${detailQuery.data.uploader_name ?? detailQuery.data.uploader ?? '—'} · ${detailQuery.data.upload_time ?? '—'}`}
                   </div>
                   {detailQuery.data.brief ? (
-                    <div className="aic-tm-detail-brief">{detailQuery.data.brief}</div>
+                    <div className="ui-tm-detail-brief">{detailQuery.data.brief}</div>
                   ) : (
-                    <div className="aic-tm-detail-meta">暂无简介</div>
+                    <div className="ui-tm-detail-meta">暂无简介</div>
                   )}
                 </>
               ) : (
-                <div className="aic-tm-detail-meta">素材详情加载失败，请稍后重试。</div>
+                <div className="ui-tm-detail-meta">素材详情加载失败，请稍后重试。</div>
               )}
             </div>
-            <div className="aic-ta-modal-foot">
-              <button type="button" className="aic-ta-btn aic-ta-btn-ghost" onClick={() => setDetailId(null)}>
+            <div className="ui-ta-modal-foot">
+              <button type="button" className="ui-ta-btn ui-ta-btn-ghost" onClick={() => setDetailId(null)}>
                 关闭
               </button>
               <button
                 type="button"
-                className="aic-ta-btn aic-ta-btn-primary"
+                className="ui-ta-btn ui-ta-btn-primary"
                 onClick={() => void handleDownload(selected?.material_id ?? detailId)}
               >
                 ⬇ 下载文件
@@ -409,23 +413,23 @@ function MaterialsContent() {
       {/* 上传素材弹窗（旧版 modal-mask + modal-panel 520px） */}
       {uploadOpen ? (
         <div
-          className="aic-ta-modal-mask"
+          className="ui-ta-modal-mask"
           onClick={(event) => {
             if (event.target === event.currentTarget) {
               setUploadOpen(false);
             }
           }}
         >
-          <div className="aic-ta-modal-panel aic-tm-panel-upload">
-            <div className="aic-ta-modal-head">
+          <div className="ui-ta-modal-panel ui-tm-panel-upload">
+            <div className="ui-ta-modal-head">
               <h3>⬆ 上传素材</h3>
-              <button type="button" className="aic-ta-modal-close" onClick={() => setUploadOpen(false)}>
+              <button type="button" className="ui-ta-modal-close" onClick={() => setUploadOpen(false)}>
                 ✕
               </button>
             </div>
             <div>
-              <label className="aic-ta-field">
-                <span className="aic-ta-field-label">
+              <label className="ui-ta-field">
+                <span className="ui-ta-field-label">
                   素材标题 <em>*</em>
                 </span>
                 <input
@@ -437,12 +441,12 @@ function MaterialsContent() {
                   required
                 />
               </label>
-              <label className="aic-ta-field">
-                <span className="aic-ta-field-label">
+              <label className="ui-ta-field">
+                <span className="ui-ta-field-label">
                   素材分类 <em>*</em>
                 </span>
                 <select
-                  className="aic-tm-field-select"
+                  className="ui-tm-field-select"
                   value={form.category}
                   onChange={(event) => setForm({ ...form, category: event.target.value })}
                   required
@@ -454,8 +458,8 @@ function MaterialsContent() {
                   ))}
                 </select>
               </label>
-              <label className="aic-ta-field">
-                <span className="aic-ta-field-label">素材简介（选填）</span>
+              <label className="ui-ta-field">
+                <span className="ui-ta-field-label">素材简介（选填）</span>
                 <textarea
                   rows={3}
                   maxLength={300}
@@ -464,30 +468,30 @@ function MaterialsContent() {
                   placeholder="简要说明素材的适用场景与使用方法…"
                 />
               </label>
-              <label className="aic-ta-field">
-                <span className="aic-ta-field-label">
+              <label className="ui-ta-field">
+                <span className="ui-ta-field-label">
                   选择文件 <em>*</em>
                 </span>
                 <input
                   ref={fileInputRef}
                   type="file"
                   accept=".pdf,.docx,.pptx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.presentationml.presentation"
-                  className="aic-tm-file-input"
+                  className="ui-tm-file-input"
                   onChange={(event) =>
                     setForm({ ...form, file: event.target.files?.[0] ?? null })
                   }
                 />
                 <span
-                  className={`aic-tm-file-pick ${form.file ? 'has-file' : ''}`}
+                  className={`ui-tm-file-pick ${form.file ? 'has-file' : ''}`}
                   onClick={() => fileInputRef.current?.click()}
                 >
                   {form.file ? `✅ ${form.file.name}` : '📎 点击选择本地文件（支持 pdf / docx / pptx，不限大小）'}
                 </span>
               </label>
-              <div className="aic-ta-modal-foot">
+              <div className="ui-ta-modal-foot">
                 <button
                   type="button"
-                  className="aic-ta-btn aic-ta-btn-ghost"
+                  className="ui-ta-btn ui-ta-btn-ghost"
                   onClick={() => setUploadOpen(false)}
                   disabled={upload.isPending}
                 >
@@ -495,7 +499,7 @@ function MaterialsContent() {
                 </button>
                 <button
                   type="button"
-                  className="aic-ta-btn aic-ta-btn-primary"
+                  className="ui-ta-btn ui-ta-btn-primary"
                   onClick={submitUpload}
                   disabled={upload.isPending}
                 >

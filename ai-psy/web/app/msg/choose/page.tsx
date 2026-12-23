@@ -8,6 +8,7 @@ import { useQuery } from '@tanstack/react-query';
 import { AppShell } from '@/components/business/app-shell';
 import { AuthGuard } from '@/components/business/auth-guard';
 import { LoadingSkeleton } from '@/components/business/loading-skeleton';
+import { PicIcon } from '@/components/business/pic-icon';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/components/ui/toast';
 import { ApiError, getJson, postJson } from '@/lib/api';
@@ -68,11 +69,14 @@ function ChooseTeacherContent() {
   return (
     <AppShell
       role="student"
-      pageClassName="aic-msgs-page min-h-screen px-[24px] pb-[60px] pt-[20px]"
-      headNavClassName="aic-msgs-head mb-[14px] flex flex-wrap items-center gap-[8px]"
+      pageClassName="ui-msgs-page min-h-screen px-[24px] pb-[60px] pt-[20px]"
+      headNavClassName="ui-msgs-head mb-[14px] flex flex-wrap items-center gap-[8px]"
     >
-      <h1 className="aic-msgs-h1">🧑‍🏫 选择倾诉老师</h1>
-      <p className="aic-msgs-sub">
+      <h1 className="ui-msgs-h1">
+        <PicIcon name="nav_followup" className="ui-title-icon" color="#6fc297" size={26} />
+        选择倾诉老师
+      </h1>
+      <p className="ui-msgs-sub">
         选择一位你信任的心理老师，发起点对点私密倾诉，老师会一对一为你答疑疏导。
       </p>
 
@@ -80,10 +84,10 @@ function ChooseTeacherContent() {
 
       {teachersQuery.isError ? (
         <div className="text-center">
-          <p className="aic-msgs-empty-tip">加载失败，请检查网络。</p>
+          <p className="ui-msgs-empty-tip">加载失败，请检查网络。</p>
           <button
             type="button"
-            className="aic-msgs-back"
+            className="ui-msgs-back"
             onClick={() => void teachersQuery.refetch()}
           >
             重试
@@ -92,29 +96,29 @@ function ChooseTeacherContent() {
       ) : null}
 
       {!teachersQuery.isLoading && !teachersQuery.isError ? (
-        <div className="aic-msgs-teacher-list">
+        <div className="ui-msgs-teacher-list">
           {teachers.length === 0 ? (
-            <p className="aic-msgs-empty-tip">暂无可倾诉的老师，请稍后再试。</p>
+            <p className="ui-msgs-empty-tip">暂无可倾诉的老师，请稍后再试。</p>
           ) : null}
           {teachers.map((teacher) => (
             <button
               key={teacher.id}
               type="button"
-              className="aic-msgs-teacher-item"
+              className="ui-msgs-teacher-item"
               disabled={Boolean(creatingId)}
               onClick={() => void startConversation(teacher)}
             >
-              <span className="aic-msgs-conv-avatar">👩‍🏫</span>
-              <span className="aic-msgs-teacher-main">
-                <span className="aic-msgs-teacher-name">{teacher.name}</span>
-                <span className="aic-msgs-teacher-class">{teacher.class || ''}</span>
+              <span className="ui-msgs-conv-avatar">👩‍🏫</span>
+              <span className="ui-msgs-teacher-main">
+                <span className="ui-msgs-teacher-name">{teacher.name}</span>
+                <span className="ui-msgs-teacher-class">{teacher.class || ''}</span>
               </span>
               {teacher.class_count > 0 ? (
                 <Badge variant="secondary" className="shrink-0">
                   {teacher.class_count} 个班级
                 </Badge>
               ) : null}
-              <span className="aic-msgs-teacher-go">
+              <span className="ui-msgs-teacher-go">
                 {creatingId === teacher.id ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
                 ) : null}

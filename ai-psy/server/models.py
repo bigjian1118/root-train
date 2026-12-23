@@ -142,6 +142,10 @@ class Scl90TextReport(db.Model):
     # 幂等键：同学生同场景同答案只建一个任务；失败时置空以便重新提交
     request_key: Mapped[str | None] = mapped_column(Text)
     finished_at: Mapped[int | None] = mapped_column(BigInteger)
+    # 高危报告通知班主任状态：pending / notified（教师端班级概览大屏使用）
+    notify_status: Mapped[str] = mapped_column(Text, nullable=False, default="pending")
+    notified_at: Mapped[int | None] = mapped_column(BigInteger)
+    notified_by: Mapped[str | None] = mapped_column(Text)
 
 
 class VideoFaceReport(db.Model):
@@ -231,6 +235,7 @@ class Article(db.Model):
     cover: Mapped[str | None] = mapped_column(Text)
     title: Mapped[str] = mapped_column(Text, nullable=False)
     summary: Mapped[str | None] = mapped_column(Text)
+    category: Mapped[str] = mapped_column(Text, nullable=False, default="未分类")
     content: Mapped[str] = mapped_column(Text, nullable=False)
     source: Mapped[str | None] = mapped_column(Text)
     author: Mapped[str | None] = mapped_column(Text)
@@ -310,6 +315,46 @@ class Message(db.Model):
     create_timestamp: Mapped[int] = mapped_column(BigInteger, nullable=False)
 
 
+class AssessmentReminder(db.Model):
+    """测评提醒流水：只记录谁在什么时候提醒了谁，用于去重与教师端展示。"""
+
+    __tablename__ = "assessment_reminder"
+
+    id: Mapped[int] = mapped_column(Integer, Identity(), primary_key=True)
+    teacher_id: Mapped[str] = mapped_column(Text, nullable=False, index=True)
+    student_id: Mapped[str] = mapped_column(Text, nullable=False, index=True)
+    class_name: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
+
+    __table_args__ = (
+        Index("ix_assessment_reminder_teacher_student", "teacher_id", "student_id", "created_at"),
+    )
+
+
+class InterventionCase(db.Model):
+    """干预跟进单：高危/中危学生从待跟进到结案的状态闭环。"""
+
+    __tablename__ = "intervention_case"
+
+    id: Mapped[int] = mapped_column(Integer, Identity(), primary_key=True)
+    case_id: Mapped[str] = mapped_column(Text, nullable=False, unique=True)
+    student_id: Mapped[str] = mapped_column(Text, nullable=False, index=True)
+    student_name: Mapped[str] = mapped_column(Text, nullable=False)
+    class_name: Mapped[str] = mapped_column(Text, nullable=False, index=True)
+    teacher_id: Mapped[str] = mapped_column(Text, nullable=False, index=True)
+    risk_level: Mapped[str] = mapped_column(Text, nullable=False, default="high")
+    # pending 待跟进 / contacted 已联系 / referred 已转介 / closed 已结案
+    status: Mapped[str] = mapped_column(Text, nullable=False, default="pending", index=True)
+    note: Mapped[str | None] = mapped_column(Text)
+    next_follow_up_at: Mapped[int | None] = mapped_column(BigInteger)
+    # JSON 数组：[{status, note, at}]，保留状态流转轨迹，避免再加一张日志表
+    history: Mapped[str | None] = mapped_column(Text)
+    # 干预类型：individual 个体咨询 / group 团体辅导 / family 家校沟通 / self 自主调适；存量行留空
+    intervention_type: Mapped[str | None] = mapped_column(String(16))
+    created_at: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    updated_at: Mapped[int] = mapped_column(BigInteger, nullable=False)
+
+
 class RagChunk(db.Model):
     """RAG 切片表：同时存原文与 BGE-M3 向量（pgvector）。
 
@@ -326,6 +371,8 @@ class RagChunk(db.Model):
     chunk_index: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     content: Mapped[str] = mapped_column(Text, nullable=False)
     embedding: Mapped[list[float]] = mapped_column(Vector(1024))
+    # jieba 分词串（空格分隔）：关键词检索通道用，存量行由启动自愈幂等回填
+    tokens: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[int] = mapped_column(BigInteger, nullable=False)
 
     __table_args__ = (
@@ -339,3 +386,37 @@ class RagChunk(db.Model):
             postgresql_ops={"embedding": "vector_cosine_ops"},
         ),
     )
+
+
+class SafetyKeyword(db.Model):
+    """安全检测词表：内置默认词仅在表空时播种，教师端可增删改（覆盖默认）。"""
+
+    __tablename__ = "safety_keyword"
+
+    id: Mapped[int] = mapped_column(Integer, Identity(), primary_key=True)
+    keyword: Mapped[str] = mapped_column(Text, nullable=False, unique=True)
+    # high=明确自伤/自杀表达；medium=情绪崩溃类表达（仅注入提示不弹窗）
+    level: Mapped[str] = mapped_column(String(16), nullable=False, default="high")
+    # builtin=系统默认 teacher=教师添加（仅作展示标记，删除行为一致）
+    source: Mapped[str] = mapped_column(String(16), nullable=False, default="teacher")
+    created_at: Mapped[int] = mapped_column(BigInteger, nullable=False)
+
+
+class CrisisAlert(db.Model):
+    """高危预警记录：聊天输入命中高危词即落库，供教师端定位学生跟进。
+
+    存学生身份（姓名/班级）是有意设计：仅限教师个体视图跟进使用，
+    大屏等公共聚合视图禁止展示本表个人信息。
+    """
+
+    __tablename__ = "crisis_alert"
+
+    id: Mapped[str] = mapped_column(Text, primary_key=True)
+    student_id: Mapped[str] = mapped_column(Text, nullable=False, index=True)
+    student_name: Mapped[str] = mapped_column(Text, nullable=False)
+    student_class: Mapped[str] = mapped_column(Text, nullable=False, index=True)
+    level: Mapped[str] = mapped_column(String(16), nullable=False, default="high")
+    matched_keywords: Mapped[str] = mapped_column(Text, nullable=False)  # 顿号分隔
+    excerpt: Mapped[str | None] = mapped_column(Text)  # 用户原话摘要（截断存储）
+    source: Mapped[str] = mapped_column(String(32), nullable=False, default="chat")
+    created_at: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)

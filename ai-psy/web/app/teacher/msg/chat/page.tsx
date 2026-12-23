@@ -151,34 +151,34 @@ function ChatContent() {
   };
 
   const backLink = (
-    <Link href="/teacher/msg" className="aic-msgchat-back">
+    <Link href="/teacher/msg" className="ui-msgchat-back">
       <ChevronLeft className="h-4 w-4" />
       返回会话列表
     </Link>
   );
 
   const chatHead = (
-    <header className="aic-msgchat-head">
-      <span className="aic-msgchat-headnav">
-        <button type="button" className="aic-msgchat-back" onClick={() => router.back()}>
+    <header className="ui-msgchat-head">
+      <span className="ui-msgchat-headnav">
+        <button type="button" className="ui-msgchat-back" onClick={() => router.back()}>
           ← 返回上一页
         </button>
-        <Link href="/" className="aic-msgchat-back-link">
+        <Link href="/" className="ui-msgchat-back-link">
           首页
         </Link>
       </span>
-      <div className="aic-msgchat-head-who">
+      <div className="ui-msgchat-head-who">
         <b>{conversation?.student_name || '学生'}</b>
         <span>
           {conversation ? `学生 · ${conversation.student_class || ''} · 倾诉者` : '心理倾诉者'}
         </span>
       </div>
-      <span className="aic-msgchat-privacy">🔒 一对一私密</span>
+      <span className="ui-msgchat-privacy">🔒 一对一私密</span>
     </header>
   );
 
   const chatInput = (
-    <footer className="aic-msgchat-input">
+    <footer className="ui-msgchat-input">
       <textarea
         rows={1}
         maxLength={MAX_MESSAGE_LENGTH}
@@ -198,11 +198,11 @@ function ChatContent() {
   if (!conversationId) {
     return (
       <AppShell bare>
-        <div className="aic-msgchat-root">
-          <div className="aic-msgchat-page">
+        <div className="ui-msgchat-root">
+          <div className="ui-msgchat-page">
             {chatHead}
-            <div className="aic-msgchat-body">
-              <p className="aic-msgchat-load-tip">缺少会话参数，无法打开。</p>
+            <div className="ui-msgchat-body">
+              <p className="ui-msgchat-load-tip">缺少会话参数，无法打开。</p>
               {/* 新版新增能力保留：一键返回会话列表 */}
               <div className="flex justify-center">{backLink}</div>
             </div>
@@ -215,22 +215,22 @@ function ChatContent() {
 
   return (
     <AppShell bare>
-      <div className="aic-msgchat-root">
-        <div className="aic-msgchat-page">
+      <div className="ui-msgchat-root">
+        <div className="ui-msgchat-page">
           {chatHead}
-          <div className="aic-msgchat-body" ref={scrollContainerRef}>
+          <div className="ui-msgchat-body" ref={scrollContainerRef}>
             {detailQuery.isLoading ? (
-              <p className="aic-msgchat-load-tip">正在加载留言…</p>
+              <p className="ui-msgchat-load-tip">正在加载留言…</p>
             ) : null}
             {detailQuery.isError ? (
               <>
-                <p className="aic-msgchat-load-tip">
+                <p className="ui-msgchat-load-tip">
                   {detailQuery.error instanceof ApiError ? detailQuery.error.message : '加载失败，请检查网络。'}
                 </p>
                 <div className="flex justify-center">
                   <button
                     type="button"
-                    className="aic-msgchat-back"
+                    className="ui-msgchat-back"
                     onClick={() => void detailQuery.refetch()}
                   >
                     重试
@@ -239,28 +239,28 @@ function ChatContent() {
               </>
             ) : null}
             {!detailQuery.isLoading && !detailQuery.isError && messages.length === 0 ? (
-              <p className="aic-msgchat-load-tip">还没有留言，学生倾诉后可在此发起对话。</p>
+              <p className="ui-msgchat-load-tip">还没有留言，学生倾诉后可在此发起对话。</p>
             ) : null}
             {messages.map((message) => {
               const isTeacher = message.sender_role === 'teacher';
               return (
                 <div
                   key={message.id}
-                  className={isTeacher ? 'aic-msgchat-msg mine' : 'aic-msgchat-msg other'}
+                  className={isTeacher ? 'ui-msgchat-msg mine' : 'ui-msgchat-msg other'}
                 >
                   <span
                     aria-hidden
                     className={
                       isTeacher
-                        ? 'aic-msgchat-avatar avatar-teacher'
-                        : 'aic-msgchat-avatar avatar-student'
+                        ? 'ui-msgchat-avatar avatar-teacher'
+                        : 'ui-msgchat-avatar avatar-student'
                     }
                   >
                     {isTeacher ? '🧑‍🏫' : '🧑‍🎓'}
                   </span>
-                  <div className="aic-msgchat-msg-main">
-                    <div className="aic-msgchat-bubble">{message.content}</div>
-                    <div className="aic-msgchat-msg-time">{formatChatTime(message.created_at)}</div>
+                  <div className="ui-msgchat-msg-main">
+                    <div className="ui-msgchat-bubble">{message.content}</div>
+                    <div className="ui-msgchat-msg-time">{formatChatTime(message.created_at)}</div>
                   </div>
                 </div>
               );
@@ -268,7 +268,7 @@ function ChatContent() {
           </div>
 
           {/* 新版新增能力保留：班级/学号徽章、返回会话列表、字数统计（沿用旧版 .chat-hint 样式条） */}
-          <div className="aic-msgchat-hint flex flex-wrap items-center justify-center gap-2">
+          <div className="ui-msgchat-hint flex flex-wrap items-center justify-center gap-2">
             {conversation?.student_class ? (
               <Badge variant="secondary">{conversation.student_class}</Badge>
             ) : null}

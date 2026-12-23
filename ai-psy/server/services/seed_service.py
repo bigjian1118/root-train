@@ -26,6 +26,7 @@ def seed_builtin_articles() -> int:
                 id=article_id,
                 title=art["title"],
                 summary=art["summary"],
+                category=art.get("category", "未分类"),
                 content=art["content"],
                 is_active=1,
                 # 每条相差 1 秒，列表按发布时间倒序时呈现自然的新旧次序
@@ -34,6 +35,7 @@ def seed_builtin_articles() -> int:
         elif existing.is_active == 1:
             existing.title = art["title"]
             existing.summary = art["summary"]
+            existing.category = art.get("category", existing.category or "未分类")
             existing.content = art["content"]
         total += 1
     db.session.commit()

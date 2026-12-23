@@ -164,7 +164,14 @@ start_pg() {
 
 start_llm() {
   if port_up "$LLM_PORT"; then ok "主模型已在运行（:$LLM_PORT）"; return 0; fi
-  info "启动主模型 vLLM（:$LLM_PORT，LoRA=$LLM_LORA_NAME）"
+  local lora_args=()
+  if [ -n "$LLM_LORA_NAME" ] && [ -d "$LLM_LORA_DIR" ]; then
+    lora_args=(--enable-lora --lora-modules "$LLM_LORA_NAME=$LLM_LORA_DIR")
+    info "启动主模型 vLLM（:$LLM_PORT，LoRA=$LLM_LORA_NAME）"
+  else
+    warn "未找到 LoRA 适配器 $LLM_LORA_DIR，以基座模型启动（v4.2 可改用远程模型：.env 设 LLM_PROVIDER=remote）"
+    info "启动主模型 vLLM（:$LLM_PORT，无 LoRA）"
+  fi
   start_bg llm "$GPU_ENV" "$ROOT" env "HF_ENDPOINT=$HF_ENDPOINT" \
     vllm serve "$LLM_MODEL" \
     --port "$LLM_PORT" \
@@ -172,7 +179,7 @@ start_llm() {
     --gpu-memory-utilization "$LLM_GPU_UTIL" \
     --max-model-len "$LLM_MAX_LEN" \
     --enable-auto-tool-choice --tool-call-parser hermes \
-    --enable-lora --lora-modules "$LLM_LORA_NAME=$LLM_LORA_DIR"
+    ${lora_args[@]+"${lora_args[@]}"}
   wait_http "http://127.0.0.1:$LLM_PORT/health" "$WAIT_LLM" "主模型"
 }
 

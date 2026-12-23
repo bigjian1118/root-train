@@ -348,6 +348,42 @@ def profile():
     return jsonify(_profile_payload(user))
 
 
+@bp.post("/api/auth/password/change")
+def change_password():
+    """修改登录密码：校验原密码与新密码策略，成功后立即生效。"""
+    user, err = require_login()
+    if err:
+        return err
+    data = request.get_json(silent=True) or {}
+    old_password = str(data.get("old_password", ""))
+    new_password = str(data.get("new_password", ""))
+    confirm_password = str(data.get("confirm_password", ""))
+
+    if not old_password:
+        return jsonify({"error": "请输入原密码"}), 400
+    policy_err = validate_password_policy(new_password)
+    if policy_err:
+        return jsonify({"error": policy_err}), 400
+    if new_password != confirm_password:
+        return jsonify({"error": "两次输入的新密码不一致"}), 400
+    if new_password == old_password:
+        return jsonify({"error": "新密码不能与原密码相同"}), 400
+
+    model = Student if user.get("role") == _STUDENT_ROLE else Teacher
+    id_col = Student.student_id if user.get("role") == _STUDENT_ROLE else Teacher.teacher_id
+    row = db.session.execute(select(model).where(id_col == user.get("id", ""))).scalar_one_or_none()
+    if not row or not verify_password(old_password, row.password):
+        return jsonify({"error": "原密码不正确"}), 400
+
+    try:
+        row.password = build_password_hash(new_password)
+        db.session.commit()
+    except SQLAlchemyError:
+        db.session.rollback()
+        return jsonify({"error": "保存失败，请稍后重试"}), 500
+    return jsonify({"ok": True})
+
+
 @bp.post("/api/auth/profile/update")
 def update_profile():
     user, err = require_login()

@@ -7,6 +7,7 @@ import { useMemo, useState } from 'react';
 import { AppShell } from '@/components/business/app-shell';
 import { AuthGuard } from '@/components/business/auth-guard';
 import { LoadingSkeleton } from '@/components/business/loading-skeleton';
+import { PicIcon } from '@/components/business/pic-icon';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/toast';
@@ -119,35 +120,35 @@ interface AppointmentCardProps {
 function AppointmentCard({ appointment, busy, onAgree, onReject, onComplete }: AppointmentCardProps) {
   const statusMeta = getStatusMeta(appointment.status);
   return (
-    <div className={`aic-tap-appt${appointment.status === 'pending' ? ' appt-new' : ''}`}>
-      <div className="aic-tap-appt-head">
+    <div className={`ui-tap-appt${appointment.status === 'pending' ? ' appt-new' : ''}`}>
+      <div className="ui-tap-appt-head">
         <span>
           <b>{appointment.student_name}</b>（{appointment.student_class ?? '—'}）
         </span>
-        <span className="aic-tap-appt-time">
+        <span className="ui-tap-appt-time">
           {appointment.date} {appointment.time_slot}
         </span>
-        <span className={`aic-tap-status ${statusMeta.statusClass}`}>{statusMeta.label}</span>
+        <span className={`ui-tap-status ${statusMeta.statusClass}`}>{statusMeta.label}</span>
       </div>
       {appointment.reason ? (
-        <p className="aic-tap-appt-reason">事由：{appointment.reason}</p>
+        <p className="ui-tap-appt-reason">事由：{appointment.reason}</p>
       ) : null}
       {appointment.reply ? (
-        <p className="aic-tap-appt-reply">回复：{appointment.reply}</p>
+        <p className="ui-tap-appt-reply">回复：{appointment.reply}</p>
       ) : null}
       {appointment.status === 'pending' || appointment.status === 'confirmed' ? (
-        <div className="aic-tap-appt-ops">
+        <div className="ui-tap-appt-ops">
           {appointment.status === 'pending' ? (
             <>
-              <button type="button" className="aic-tap-btn-agree" onClick={onAgree} disabled={busy}>
+              <button type="button" className="ui-tap-btn-agree" onClick={onAgree} disabled={busy}>
                 ✅ 同意
               </button>
-              <button type="button" className="aic-tap-btn-reject" onClick={onReject} disabled={busy}>
+              <button type="button" className="ui-tap-btn-reject" onClick={onReject} disabled={busy}>
                 驳回
               </button>
             </>
           ) : (
-            <button type="button" className="aic-tap-btn-done" onClick={onComplete} disabled={busy}>
+            <button type="button" className="ui-tap-btn-done" onClick={onComplete} disabled={busy}>
               🎉 标记完成
             </button>
           )}
@@ -161,23 +162,23 @@ function AppointmentCard({ appointment, busy, onAgree, onReject, onComplete }: A
 function LedgerItemRow({ appointment }: { appointment: Appointment }) {
   const statusMeta = getStatusMeta(appointment.status);
   return (
-    <div className="aic-tap-ledger-item">
-      <div className="aic-tap-ledger-head">
+    <div className="ui-tap-ledger-item">
+      <div className="ui-tap-ledger-head">
         <span>
           <b>{appointment.student_name}</b>（{appointment.student_class ?? '—'}）
         </span>
-        <span className="aic-tap-appt-time">
+        <span className="ui-tap-appt-time">
           {appointment.date} {appointment.time_slot}
         </span>
-        <span className={`aic-tap-status ${statusMeta.statusClass}`}>{statusMeta.label}</span>
+        <span className={`ui-tap-status ${statusMeta.statusClass}`}>{statusMeta.label}</span>
       </div>
       {appointment.reason ? (
-        <p className="aic-tap-appt-reason">事由：{appointment.reason}</p>
+        <p className="ui-tap-appt-reason">事由：{appointment.reason}</p>
       ) : null}
       {appointment.reply ? (
-        <p className="aic-tap-appt-reply">处理备注：{appointment.reply}</p>
+        <p className="ui-tap-appt-reply">处理备注：{appointment.reply}</p>
       ) : null}
-      <p className="aic-tap-ledger-times">
+      <p className="ui-tap-ledger-times">
         提交：{formatTimestamp(appointment.created_at)}
         {appointment.teacher_time
           ? ` ｜ 处理： ${formatTimestamp(appointment.teacher_time)}`
@@ -404,11 +405,14 @@ function AppointmentPageContent() {
       pageClassName="min-h-screen px-[24px] pb-[60px] pt-[20px]"
       headNavClassName="mb-[12px] flex flex-wrap items-center gap-[10px]"
     >
-      <h1 className="aic-page-title">🗓️ 心理咨询预约管理</h1>
-      <p className="aic-tap-sub">作为咨询师，先排出可预约时段，再处理学生提交的预约（同意/拒绝）。</p>
+      <h1 className="ui-page-title">
+        <PicIcon name="data_calendar" className="ui-title-icon" color="#1296db" size={28} />
+        心理咨询预约管理
+      </h1>
+      <p className="ui-tap-sub">作为咨询师，先排出可预约时段，再处理学生提交的预约（同意/拒绝）。</p>
 
-      <h2 className="aic-tap-sec-title">排出可约时段</h2>
-      <div className="aic-tap-form-row">
+      <h2 className="ui-tap-sec-title">排出可约时段</h2>
+      <div className="ui-tap-form-row">
         <input
           type="date"
           value={slotForm.date}
@@ -435,7 +439,7 @@ function AppointmentPageContent() {
         />
         <input
           type="text"
-          className="aic-tap-note"
+          className="ui-tap-note"
           placeholder="备注（选填，如地点/主题）"
           maxLength={60}
           value={slotForm.note}
@@ -443,16 +447,16 @@ function AppointmentPageContent() {
         />
         <button
           type="button"
-          className="aic-tap-btn-add"
+          className="ui-tap-btn-add"
           onClick={() => void handleCreateSlot()}
           disabled={creatingSlot}
         >
           ➕ 添加时段
         </button>
       </div>
-      {slotFormMsg ? <p className="aic-tap-form-msg">{slotFormMsg}</p> : null}
+      {slotFormMsg ? <p className="ui-tap-form-msg">{slotFormMsg}</p> : null}
 
-      <h2 className="aic-tap-sec-title">我的可约时段</h2>
+      <h2 className="ui-tap-sec-title">我的可约时段</h2>
 
       {slotsQuery.isLoading ? <LoadingSkeleton rows={2} /> : null}
 
@@ -468,32 +472,32 @@ function AppointmentPageContent() {
         </Alert>
       ) : null}
 
-      <div className="aic-tap-list">
+      <div className="ui-tap-list">
         {slots.map((slot) => {
           const remaining = slot.max_capacity - slot.current_count;
           const full = remaining <= 0;
           return (
-            <div key={slot.id} className="aic-tap-slot">
-              <span className="aic-tap-slot-date">{slot.date}</span>
-              <span className="aic-tap-slot-time">{slot.time_slot}</span>
+            <div key={slot.id} className="ui-tap-slot">
+              <span className="ui-tap-slot-date">{slot.date}</span>
+              <span className="ui-tap-slot-time">{slot.time_slot}</span>
               <span>
                 已约 {slot.current_count}/{slot.max_capacity} · 剩 {remaining}
               </span>
-              {slot.note ? <span className="aic-tap-slot-note">{slot.note}</span> : null}
-              <span className={`aic-tap-status ${full ? 'st-taken' : 'st-open'}`}>
+              {slot.note ? <span className="ui-tap-slot-note">{slot.note}</span> : null}
+              <span className={`ui-tap-status ${full ? 'st-taken' : 'st-open'}`}>
                 {full ? '已满员' : '可约'}
               </span>
-              <div className="aic-tap-slot-ops">
+              <div className="ui-tap-slot-ops">
                 <button
                   type="button"
-                  className="aic-tap-btn-edit"
+                  className="ui-tap-btn-edit"
                   onClick={() => openEditSlot(slot)}
                 >
                   编辑
                 </button>
                 <button
                   type="button"
-                  className="aic-tap-btn-del"
+                  className="ui-tap-btn-del"
                   onClick={() => setDeletingSlot(slot)}
                 >
                   作废
@@ -505,21 +509,21 @@ function AppointmentPageContent() {
       </div>
 
       {!slotsQuery.isLoading && slots.length === 0 ? (
-        <p className="aic-tap-empty-tip">你还没有排可约时段。</p>
+        <p className="ui-tap-empty-tip">你还没有排可约时段。</p>
       ) : null}
 
-      <h2 className="aic-tap-sec-title">收到的预约申请</h2>
-      <div className="aic-tap-tab-bar">
+      <h2 className="ui-tap-sec-title">收到的预约申请</h2>
+      <div className="ui-tap-tab-bar">
         <button
           type="button"
-          className={`aic-tap-tab-btn${tab === 'approve' ? ' active' : ''}`}
+          className={`ui-tap-tab-btn${tab === 'approve' ? ' active' : ''}`}
           onClick={() => setTab('approve')}
         >
           审批处理
         </button>
         <button
           type="button"
-          className={`aic-tap-tab-btn${tab === 'ledger' ? ' active' : ''}`}
+          className={`ui-tap-tab-btn${tab === 'ledger' ? ' active' : ''}`}
           onClick={() => setTab('ledger')}
         >
           历史台账
@@ -530,13 +534,13 @@ function AppointmentPageContent() {
         <>
           {/* 新预约红色角标横幅：有待审核时醒目提示，无则隐藏 */}
           {pendingCount > 0 ? (
-            <div className="aic-tap-new-alert">
-              <span className="aic-tap-new-dot">●</span> 您有 <b>{pendingCount}</b>{' '}
+            <div className="ui-tap-new-alert">
+              <span className="ui-tap-new-dot">●</span> 您有 <b>{pendingCount}</b>{' '}
               条新的待审核预约，请及时处理
             </div>
           ) : null}
 
-          <div className="aic-tap-filter-row">
+          <div className="ui-tap-filter-row">
             <label htmlFor="status-filter">按状态筛选：</label>
             <select
               id="status-filter"
@@ -565,7 +569,7 @@ function AppointmentPageContent() {
             </Alert>
           ) : null}
 
-          <div className="aic-tap-list">
+          <div className="ui-tap-list">
             {appointments.map((appointment) => (
               <AppointmentCard
                 key={appointment.id}
@@ -583,7 +587,7 @@ function AppointmentPageContent() {
           </div>
 
           {!appointmentsQuery.isLoading && appointments.length === 0 ? (
-            <p className="aic-tap-empty-tip">没有符合条件的预约。</p>
+            <p className="ui-tap-empty-tip">没有符合条件的预约。</p>
           ) : null}
         </>
       ) : (
@@ -602,14 +606,14 @@ function AppointmentPageContent() {
             </Alert>
           ) : null}
 
-          <div>
+          <div className="ui-tap-ledger-list">
             {ledgerAppointments.map((appointment) => (
               <LedgerItemRow key={appointment.id} appointment={appointment} />
             ))}
           </div>
 
           {!ledgerQuery.isLoading && ledgerAppointments.length === 0 ? (
-            <p className="aic-tap-empty-tip">暂无历史预约记录。</p>
+            <p className="ui-tap-empty-tip">暂无历史预约记录。</p>
           ) : null}
         </>
       )}
@@ -617,14 +621,14 @@ function AppointmentPageContent() {
       {/* 编辑时段弹窗（旧版白底 modal：点遮罩关闭，错误红字内联 .modal-msg） */}
       {editingSlot ? (
         <div
-          className="aic-tap-modal-mask"
+          className="ui-tap-modal-mask"
           onClick={(event) => {
             if (event.target === event.currentTarget) {
               setEditingSlot(null);
             }
           }}
         >
-          <div className="aic-tap-modal">
+          <div className="ui-tap-modal">
             <h3>编辑可约时段</h3>
             <label>预约日期</label>
             <input
@@ -633,7 +637,7 @@ function AppointmentPageContent() {
               onChange={(event) => setEditForm({ ...editForm, date: event.target.value })}
             />
             <label>开始时间 至 结束时间</label>
-            <div className="aic-tap-modal-time">
+            <div className="ui-tap-modal-time">
               <input
                 type="time"
                 value={editForm.startTime}
@@ -661,10 +665,10 @@ function AppointmentPageContent() {
               value={editForm.note}
               onChange={(event) => setEditForm({ ...editForm, note: event.target.value })}
             />
-            <div className="aic-tap-modal-ops">
+            <div className="ui-tap-modal-ops">
               <button
                 type="button"
-                className="aic-tap-btn-cancel"
+                className="ui-tap-btn-cancel"
                 onClick={() => setEditingSlot(null)}
                 disabled={savingEdit}
               >
@@ -672,14 +676,14 @@ function AppointmentPageContent() {
               </button>
               <button
                 type="button"
-                className="aic-tap-btn-ok"
+                className="ui-tap-btn-ok"
                 onClick={() => void handleUpdateSlot()}
                 disabled={savingEdit}
               >
                 保存
               </button>
             </div>
-            {editFormMsg ? <p className="aic-tap-modal-msg">{editFormMsg}</p> : null}
+            {editFormMsg ? <p className="ui-tap-modal-msg">{editFormMsg}</p> : null}
           </div>
         </div>
       ) : null}
@@ -687,19 +691,19 @@ function AppointmentPageContent() {
       {/* 作废时段二次确认（旧版为原生 confirm，文案一字不差保留） */}
       {deletingSlot ? (
         <div
-          className="aic-tap-modal-mask"
+          className="ui-tap-modal-mask"
           onClick={(event) => {
             if (event.target === event.currentTarget) {
               setDeletingSlot(null);
             }
           }}
         >
-          <div className="aic-tap-modal">
+          <div className="ui-tap-modal">
             <h3>确定作废该时段吗？若已被预约会一并取消。</h3>
-            <div className="aic-tap-modal-ops">
+            <div className="ui-tap-modal-ops">
               <button
                 type="button"
-                className="aic-tap-btn-cancel"
+                className="ui-tap-btn-cancel"
                 onClick={() => setDeletingSlot(null)}
                 disabled={deleting}
               >
@@ -707,7 +711,7 @@ function AppointmentPageContent() {
               </button>
               <button
                 type="button"
-                className="aic-tap-btn-danger"
+                className="ui-tap-btn-danger"
                 onClick={() => void handleDeleteSlot()}
                 disabled={deleting}
               >
@@ -721,16 +725,16 @@ function AppointmentPageContent() {
       {/* 驳回预约弹窗：驳回原因必填，错误红字内联 .modal-msg */}
       {rejectingAppointment ? (
         <div
-          className="aic-tap-modal-mask"
+          className="ui-tap-modal-mask"
           onClick={(event) => {
             if (event.target === event.currentTarget) {
               setRejectingAppointment(null);
             }
           }}
         >
-          <div className="aic-tap-modal">
+          <div className="ui-tap-modal">
             <h3>驳回预约</h3>
-            <p className="aic-tap-modal-tip">请填写驳回原因，学生将在预约详情中看到该原因。</p>
+            <p className="ui-tap-modal-tip">请填写驳回原因，学生将在预约详情中看到该原因。</p>
             <label htmlFor="reject-reason">驳回原因（必填）</label>
             <textarea
               id="reject-reason"
@@ -741,10 +745,10 @@ function AppointmentPageContent() {
               value={rejectReason}
               onChange={(event) => setRejectReason(event.target.value)}
             />
-            <div className="aic-tap-modal-ops">
+            <div className="ui-tap-modal-ops">
               <button
                 type="button"
-                className="aic-tap-btn-cancel"
+                className="ui-tap-btn-cancel"
                 onClick={() => setRejectingAppointment(null)}
                 disabled={Boolean(decidingId)}
               >
@@ -752,14 +756,14 @@ function AppointmentPageContent() {
               </button>
               <button
                 type="button"
-                className="aic-tap-btn-danger"
+                className="ui-tap-btn-danger"
                 onClick={submitReject}
                 disabled={Boolean(decidingId)}
               >
                 确认驳回
               </button>
             </div>
-            {rejectFormMsg ? <p className="aic-tap-modal-msg">{rejectFormMsg}</p> : null}
+            {rejectFormMsg ? <p className="ui-tap-modal-msg">{rejectFormMsg}</p> : null}
           </div>
         </div>
       ) : null}
@@ -767,23 +771,23 @@ function AppointmentPageContent() {
       {/* 标记完成二次确认（旧版为原生 confirm，文案一字不差保留） */}
       {completingAppointment ? (
         <div
-          className="aic-tap-modal-mask"
+          className="ui-tap-modal-mask"
           onClick={(event) => {
             if (event.target === event.currentTarget) {
               setCompletingAppointment(null);
             }
           }}
         >
-          <div className="aic-tap-modal">
+          <div className="ui-tap-modal">
             <h3>确认该次咨询已完成？</h3>
             <p>
               {completingAppointment.student_name}（{completingAppointment.student_class ?? '—'}）·{' '}
               {completingAppointment.date} {completingAppointment.time_slot}
             </p>
-            <div className="aic-tap-modal-ops">
+            <div className="ui-tap-modal-ops">
               <button
                 type="button"
-                className="aic-tap-btn-cancel"
+                className="ui-tap-btn-cancel"
                 onClick={() => setCompletingAppointment(null)}
                 disabled={Boolean(decidingId)}
               >
@@ -791,7 +795,7 @@ function AppointmentPageContent() {
               </button>
               <button
                 type="button"
-                className="aic-tap-btn-ok"
+                className="ui-tap-btn-ok"
                 onClick={() =>
                   completingAppointment
                     ? void decideAppointment(completingAppointment, 'complete')

@@ -3,7 +3,8 @@
 node_modules/
 web/node_modules/
 web/.next/
-models/
+# 只忽略项目根目录的本地权重目录，避免误伤 web/public/mediapipe/models 前端资源
+/models/
 uploads/
 backups/
 .env

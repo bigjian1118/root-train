@@ -6,9 +6,11 @@ import { useQuery } from '@tanstack/react-query';
 
 import { AppShell } from '@/components/business/app-shell';
 import { AuthGuard } from '@/components/business/auth-guard';
+import { PicIcon } from '@/components/business/pic-icon';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { ShieldCheck } from 'lucide-react';
 import { useToast } from '@/components/ui/toast';
+import { useFaceEmotion } from '@/components/face/useFaceEmotion';
 import { ApiError, getJson, postJson } from '@/lib/api';
 import { markReportUnread } from '@/lib/report-notice';
 import type { ReportStatusItem } from '@/lib/types';
@@ -42,14 +44,14 @@ type SetupRowProps = {
 /** 侧边栏设置行：纯展示，选中态只存本地 state，不进入后端契约。 */
 function SetupRow({ label, options, value, onChange }: SetupRowProps) {
   return (
-    <div className="aic-setup-row">
-      <span className="aic-setup-label">{label}</span>
-      <div className="aic-setup-options">
+    <div className="ui-setup-row">
+      <span className="ui-setup-label">{label}</span>
+      <div className="ui-setup-options">
         {options.map((option) => (
           <button
             key={option}
             type="button"
-            className={`aic-setup-option${option === value ? ' is-active' : ''}`}
+            className={`ui-setup-option${option === value ? ' is-active' : ''}`}
             onClick={() => onChange(option)}
           >
             {option}
@@ -97,6 +99,13 @@ function FaceContent() {
   const timerRef = useRef<number | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const objectUrlRef = useRef<string | null>(null);
+
+  // 端侧实时表情（MediaPipe）：摄像头预览期间本地推理，帧数据不出浏览器
+  const { ready: edgeReady, initError: edgeError, emotions, hasFace } =
+    useFaceEmotion(videoRef);
+  const dominant = emotions.length
+    ? emotions.reduce((best, item) => (item.score > best.score ? item : best))
+    : null;
 
   const [cameraOn, setCameraOn] = useState(false);
   const [recording, setRecording] = useState(false);
@@ -322,9 +331,12 @@ function FaceContent() {
       pageClassName="mx-auto min-h-screen px-[24px] pb-[60px] pt-[20px]"
       headNavClassName="mb-[14px] flex flex-wrap items-center gap-[10px]"
     >
-      <div className="aic-face-head">
-        <h1 className="aic-page-title">📷 面部情绪视频分析</h1>
-        <p className="aic-face-sub">录制正对摄像头的自然表情视频，AI 解析你的面部情绪状态</p>
+      <div className="ui-face-head">
+        <h1 className="ui-page-title">
+          <PicIcon name="report_video" className="ui-title-icon" color="#1296db" size={28} />
+          面部情绪视频分析
+        </h1>
+        <p className="ui-face-sub">录制正对摄像头的自然表情视频，AI 解析你的面部情绪状态</p>
       </div>
 
       {/* 新增功能保持：隐私与使用说明 */}
@@ -333,16 +345,18 @@ function FaceContent() {
         <AlertTitle>隐私与使用说明</AlertTitle>
         <AlertDescription>
           1. 需在 https 或 localhost 下授权摄像头；2. 录制时长固定 {RECORD_SECONDS} 秒，
-          请保持面部在画面内；3. 分析结果仅供参考，不能替代专业评估。
+          请保持面部在画面内；3. 预览阶段的实时表情分析在你的浏览器内完成（MediaPipe 端侧推理），
+          画面不上传；仅最终录制的视频提交后端 py-feat 精算；4. 分析结果仅供参考，不能替代专业评估。
         </AlertDescription>
       </Alert>
 
-      <div className="aic-face-stage">
-        <aside className="aic-glass aic-face-side">
+      <div className="ui-face-stage">
+        <div className="ui-face-left">
+        <aside className="ui-glass ui-face-side">
           {!cameraOn && !videoUrl ? (
             <button
               type="button"
-              className="aic-btn aic-btn-open"
+              className="ui-btn ui-btn-open"
               onClick={() => void openCamera()}
               disabled={recording}
             >
@@ -351,7 +365,7 @@ function FaceContent() {
           ) : null}
 
           {cameraOn && !recording && !videoUrl ? (
-            <button type="button" className="aic-btn aic-btn-rec" onClick={startRecording}>
+            <button type="button" className="ui-btn ui-btn-rec" onClick={startRecording}>
               2️⃣ 开始录制
             </button>
           ) : null}
@@ -359,7 +373,7 @@ function FaceContent() {
           {recording ? (
             <button
               type="button"
-              className="aic-btn aic-btn-rec"
+              className="ui-btn ui-btn-rec"
               onClick={stopRecording}
             >
               提前结束（{countdown}s）
@@ -367,22 +381,22 @@ function FaceContent() {
           ) : null}
 
           {uploading ? (
-            <button type="button" className="aic-btn aic-btn-open" disabled>
+            <button type="button" className="ui-btn ui-btn-open" disabled>
               正在上传视频…
             </button>
           ) : null}
 
           {statusProcessing ? (
-            <button type="button" className="aic-btn aic-btn-open" disabled>
+            <button type="button" className="ui-btn ui-btn-open" disabled>
               正在逐帧分析（约 1-3 分钟）
             </button>
           ) : null}
 
-          <hr className="aic-grad-divider" />
+          <hr className="ui-grad-divider" />
 
           {/* 录制设置：静态展示，选择不改变录制参数与上传内容 */}
-          <div className="aic-setup">
-            <p className="aic-setup-title">录制设置</p>
+          <div className="ui-setup">
+            <p className="ui-setup-title">录制设置</p>
             <SetupRow
               label="录制时长"
               options={DURATION_OPTIONS}
@@ -403,27 +417,71 @@ function FaceContent() {
             />
           </div>
 
-          <hr className="aic-grad-divider" />
+          <hr className="ui-grad-divider" />
 
-          <p className="aic-face-tip">
+          <p className="ui-face-tip">
             提示：需在 https 或 localhost 环境下授权摄像头；录制时长固定 {RECORD_SECONDS} 秒，请保持面部在画面内。
           </p>
         </aside>
 
-        <section className="aic-face-col">
-          <div className="aic-glass aic-capture">
-            <div className="aic-capture-top">
+        {/* 端侧实时表情面板：放在「开始录制」所在左侧容器的下方，MediaPipe 浏览器内推理 */}
+        {cameraOn ? (
+          <section className="ui-glass" style={{ padding: '14px 18px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+              <strong style={{ fontSize: 14 }}>🖥️ 端侧实时表情（端侧估算，画面不上传）</strong>
+              <span style={{ fontSize: 13, opacity: 0.85 }}>
+                {!edgeReady && !edgeError ? '模型加载中…'
+                  : edgeError ? '端侧模型不可用'
+                  : hasFace && dominant ? `当前主导情绪（端侧估算）：${dominant.label}`
+                  : hasFace ? '捕捉中…' : '未检测到人脸'}
+              </span>
+            </div>
+            {edgeReady && hasFace ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 10 }}>
+                {emotions.map((item) => (
+                  <div key={item.key} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                    <span style={{ width: 34, fontSize: 12, opacity: 0.8 }}>{item.label}</span>
+                    <div style={{ flex: 1, height: 8, borderRadius: 4, background: 'rgba(120,120,140,0.18)', overflow: 'hidden' }}>
+                      <div
+                        style={{
+                          width: `${Math.round(Math.min(1, item.score) * 100)}%`,
+                          height: '100%',
+                          borderRadius: 4,
+                          background: item.key === dominant?.key
+                            ? 'linear-gradient(90deg,#7c9ff5,#b78cf5)'
+                            : 'rgba(124,159,245,0.45)',
+                          transition: 'width 120ms linear',
+                        }}
+                      />
+                    </div>
+                    <span style={{ width: 36, fontSize: 11, textAlign: 'right', opacity: 0.7 }}>
+                      {Math.round(Math.min(1, item.score) * 100)}%
+                    </span>
+                  </div>
+                ))}
+              </div>
+            ) : null}
+            {edgeError ? (
+              <p style={{ fontSize: 12, opacity: 0.7, marginTop: 6 }}>{edgeError}</p>
+            ) : null}
+          </section>
+        ) : null}
+        </div>
+
+        <section className="ui-face-col">
+          <div className="ui-glass ui-capture">
+            <div className="ui-capture-top">
               {recording ? (
-                <span className="aic-rec-lamp">
+                <span className="ui-rec-lamp">
                   <i />
                   REC
                 </span>
               ) : (
                 <span />
               )}
-              {recording ? <span className="aic-countdown">{countdownText(countdown)}</span> : <span />}
+              {recording ? <span className="ui-countdown">{countdownText(countdown)}</span> : <span />}
             </div>
-            <div className="aic-video-box">
+            <div className="ui-video-box">
               {videoUrl ? (
                 // 回放录制结果时展示 controls，与旧版 face.js 行为一致。
                 <video src={videoUrl} controls autoPlay playsInline muted />
@@ -433,24 +491,24 @@ function FaceContent() {
                   autoPlay
                   playsInline
                   muted
-                  className={cameraOn ? 'aic-mirror' : 'hidden'}
+                  className={cameraOn ? 'ui-mirror' : 'hidden'}
                 />
               )}
               {!cameraOn && !videoUrl ? (
-                <div className="aic-video-placeholder">
+                <div className="ui-video-placeholder">
                   {/* 旧版占位图原样复用（web/public/static/picture/face.png） */}
-                  <img className="aic-placeholder-img" src="/static/picture/face.png" alt="摄像头未开启" />
+                  <img className="ui-placeholder-img" src="/static/picture/face.png" alt="摄像头未开启" loading="lazy" />
                 </div>
               ) : null}
             </div>
             {videoBlob && !uploading && !statusProcessing ? (
               <div style={{ display: 'flex', gap: 12, marginTop: 14, justifyContent: 'center' }}>
-                <button type="button" className="aic-btn aic-btn-open" onClick={handleReset}>
+                <button type="button" className="ui-btn ui-btn-open" onClick={handleReset}>
                   再录一段
                 </button>
                 <button
                   type="button"
-                  className="aic-btn aic-btn-submit"
+                  className="ui-btn ui-btn-submit"
                   onClick={() => void handleAnalyze()}
                 >
                   提交分析
@@ -461,8 +519,8 @@ function FaceContent() {
 
           {/* 上传/生成中：只展示加载态与提示文案，不阻塞用户离开页面 */}
           {uploading || statusProcessing ? (
-            <section className="aic-glass aic-loading-panel">
-              <div className="aic-spinner" style={{ margin: '0 auto 20px' }} />
+            <section className="ui-glass ui-loading-panel">
+              <div className="ui-spinner" style={{ margin: '0 auto 20px' }} />
               <p>
                 {uploading ? '正在上传视频…' : '正在用 py-feat 逐帧分析你的面部表情…'}
                 <br />
@@ -478,19 +536,19 @@ function FaceContent() {
           ) : null}
 
           {statusCompleted ? (
-            <section className="aic-glass aic-result-panel">
+            <section className="ui-glass ui-result-panel">
               <h2>✅ 报告已生成完成</h2>
-              <p className="aic-gen-text">
+              <p className="ui-gen-text">
                 视频报告已生成完成，前往「我的心理测试报告」查看详情。
                 <br />
                 文本与视频报告都完成后，AI 综合报告会自动在后台生成，
                 完成后可在报告中心的「AI 综合分析」中查看。
               </p>
-              <div className="aic-gen-actions">
-                <Link href="/test/report" className="aic-btn aic-btn-primary">
+              <div className="ui-gen-actions">
+                <Link href="/test/report" className="ui-btn ui-btn-primary">
                   查看报告 →
                 </Link>
-                <button type="button" className="aic-btn aic-btn-ghost" onClick={handleReset}>
+                <button type="button" className="ui-btn ui-btn-ghost" onClick={handleReset}>
                   再录一段
                 </button>
               </div>
@@ -498,14 +556,14 @@ function FaceContent() {
           ) : null}
 
           {statusFailed ? (
-            <section className="aic-glass aic-result-panel">
+            <section className="ui-glass ui-result-panel">
               <h2>⚠️ 报告生成失败</h2>
-              <p className="aic-gen-text">
+              <p className="ui-gen-text">
                 视频分析未完成，视频文件已按隐私要求删除，请重新录制一段再提交。
               </p>
-              <div className="aic-gen-error">{failureReason}</div>
-              <div className="aic-gen-actions">
-                <button type="button" className="aic-btn aic-btn-primary" onClick={handleReset}>
+              <div className="ui-gen-error">{failureReason}</div>
+              <div className="ui-gen-actions">
+                <button type="button" className="ui-btn ui-btn-primary" onClick={handleReset}>
                   重新录制
                 </button>
               </div>
@@ -514,7 +572,7 @@ function FaceContent() {
         </section>
       </div>
 
-      {error ? <div className="aic-toast">{error}</div> : null}
+      {error ? <div className="ui-toast">{error}</div> : null}
     </AppShell>
   );
 }

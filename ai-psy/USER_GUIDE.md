@@ -1,7 +1,7 @@
 # 「心晴」使用文档
 
 > AI+心理健康校园测评系统 · 部署、训练与使用总说明
-> 配套细分文档：`ai-psy/README.md`（系统工程主文档）、`ai-psy/rf/README.md`（随机森林模块）、`ai-psy/Qwen-train/README.md`（大模型微调模块）、`env-deployment/部署手册-新AutoDL实例.md`（分步部署手册）
+> 配套细分文档：`ai-psy/README.md`（系统工程主文档）、`ai-psy/rf/README.md`（随机森林模块）、`env-deployment/部署手册-新AutoDL实例.md`（分步部署手册）
 
 ---
 
@@ -13,11 +13,10 @@
 
 | 脚本 | 作用 |
 |---|---|
-| `env-deployment/setup_qwen_env.sh` | 一键配置大模型推理与微调环境（conda + vLLM 依赖 + bf16 基座下载） |
+| `env-deployment/setup_qwen_env.sh` | 一键配置大模型推理环境（conda + vLLM 依赖 + bf16 基座下载） |
 | `env-deployment/setup_pyfeat_env.sh` | 一键配置后端环境（conda + py-feat 权重 + 建库 + 题库 + 随机森林训练） |
 | `env-deployment/setup_web_env.sh` | 一键配置前端环境（conda web_env + Node.js 20 + 前端依赖） |
-| `ai-psy/Qwen-train/train_all.sh` | 一键微调 psych-chat LoRA 适配器（约 13 分钟） |
-| `ai-psy/start_all.sh` | 一键启停全部服务（PG + vLLM + 嵌入 + 网关 + Flask + Next，见第 4 步） |
+| `ai-psy/start_all.sh` | 一键启停全部服务（PG + vLLM + 嵌入 + 网关 + Flask + Next，见第 3 步） |
 
 全流程从零到可访问约 40 分钟（不含基座下载 10~20 分钟）。
 
@@ -27,7 +26,7 @@
 
 | 项目 | 要求 |
 |---|---|
-| 部署平台 | 云服务器 / 容器实例（Ubuntu + Miniconda），区域任选 |
+| 部署平台 | AutoDL 容器（Ubuntu + Miniconda 社区镜像），区域任选 |
 | GPU（推理/训练） | 单卡 RTX 4090 / 4090D 24GB；无卡实例可降级运行（AI 功能显示占位提示，测评/视频分析/预约等全部可用） |
 | 内存 | ≥ 32GB |
 | 磁盘 | 系统盘存代码；`/root/autodl-tmp` ≥ 30GB（基座+适配器）；`/root/autodl-fs` ≥ 1GB（数据库/模型/数据集，实例释放不丢失） |
@@ -42,7 +41,7 @@
 把 `ai-psy/` 与 `env-deployment/` 上传到服务器（环境脚本保持 `env-deployment/` 目录结构）：
 
 ```powershell
-# 本地 Windows PowerShell（端口/地址以服务器控制台 / SSH 登录指令为准）
+# 本地 Windows PowerShell（端口/地址以 AutoDL 控制台为准）
 scp -P <端口> -r ai-psy root@<地址>:~/ai-psy
 scp -P <端口> -r env-deployment root@<地址>:~/env-deployment
 ```
@@ -57,15 +56,7 @@ bash ~/env-deployment/setup_web_env.sh         # 前端环境：web_env + Node.j
 
 三脚本均幂等：环境已存在/依赖已装/权重已就位/模型已训练时自动跳过对应步骤，中断可重跑。
 
-### 第 3 步：微调聊天适配器（可选，约 13 分钟，需有卡）
-
-```bash
-bash ~/ai-psy/Qwen-train/train_all.sh
-```
-
-不做此步系统同样运行：vLLM 未注册 `psych-chat` 适配器且 `.env` 的 `LLM_LORA_NAME` 置空时，后端自动以通用基座 + 三人群 system prompt 提供聊天服务（设计内回退）。
-
-### 第 4 步：启动与验证（推荐一键脚本）
+### 第 3 步：启动与验证（推荐一键脚本）
 
 ```bash
 chmod +x ~/ai-psy/start_all.sh           # 首次执行赋权（Windows 上传后常丢可执行位）
@@ -76,7 +67,7 @@ cd ~/ai-psy && ./start_all.sh start      # 依次拉起 PG → 主模型 → BGE
 ./start_all.sh init                      # 首次部署：建表 + 重建 RAG 索引（需先 start）
 ```
 
-脚本默认后端 6007、前端 6006——反向代理入口通常只映射 6006，前端必须占这个端口（见 6.2-23）。端口可覆盖：
+脚本默认后端 6007、前端 6006——AutoDL 自定义服务只映射 6006，前端必须占这个端口（见 6.2-23）。端口可覆盖：
 
 ```bash
 API_PORT=6006 WEB_PORT=3000 ./start_all.sh start
@@ -102,7 +93,7 @@ bash start_all.sh stop && bash start_all.sh start   # 等价分步写法，中�
 | 服务 | 命令 |
 |---|---|
 | PostgreSQL | `pg_ctlcluster 16 main start && pg_lsclusters` |
-| vLLM 主模型 | `conda activate qwen_env && vllm serve /root/autodl-tmp/Qwen2.5-7B-Instruct --port 8000 --served-model-name Qwen2.5-7B-Instruct --gpu-memory-utilization 0.86 --max-model-len 8192 --enable-auto-tool-choice --tool-call-parser hermes --enable-lora --lora-modules psych-chat=/root/autodl-tmp/qwen25-7b-lora-ai_chat` |
+| vLLM 主模型 | `conda activate qwen_env && vllm serve /root/autodl-tmp/Qwen2.5-7B-Instruct --port 8000 --served-model-name Qwen2.5-7B-Instruct --gpu-memory-utilization 0.86 --max-model-len 8192 --enable-auto-tool-choice --tool-call-parser hermes` |
 | BGE-M3 | `conda activate qwen_env && vllm serve BAAI/bge-m3 --task embed --port 8001 --served-model-name BGE-M3 --gpu-memory-utilization 0.1` |
 | Flask 后端 | `conda activate pyfeat_env && cd ~/ai-psy && PORT=6007 python run_server.py` |
 | py-feat 网关 | `conda activate pyfeat_env && cd ~/ai-psy && python pyfeat_gateway.py` |
@@ -120,9 +111,9 @@ curl http://127.0.0.1:8002/health          # 视频网关正常（detector_loade
 
 主模型参数中 `--enable-auto-tool-choice --tool-call-parser hermes` 是 Agent 四工具循环的前置条件，缺失时 vLLM 会拒绝带 `tools` 的请求（见第六章第 11 条）。`--max-model-len 8192` 必须保留：显存 24G 下默认 32k 上下文装不进 KV cache（见 6.2-15）。
 
-浏览器访问反向代理入口给出的地址（固定映射 6006，即前端），注册账号（手机号 + 密码）即可使用全部功能。
+浏览器访问 AutoDL 控制台「自定义服务」给出的地址（固定映射 6006，即前端），注册账号（手机号 + 密码）即可使用全部功能。
 
-### 第 5 步：清空业务数据（演示前重置，可选）
+### 第 4 步：清空业务数据（演示前重置，可选）
 
 演示或验收前需要把测试账号、测评报告、预约、素材等业务数据清空，但保留系统内置科普文章时，执行 `ai-psy/reset_data.py`：
 
@@ -153,7 +144,7 @@ cd ~/ai-psy
 | 场景化心理测评 | `/test` | 选人群（小学/中学/大学）→ **一题一页**作答（选中自动跳下一题，可回看上题）→ 末题提交即出十因子分、常模 Z 分数与严重程度分级；危机条目独立阈值自动预警 |
 | 视频面部情绪分析 | `/face` | 开摄像头 → 录制（单次/多次分段）→ 上传分析 → 情绪分布、AU 指标、心态曲线与四分级指标卡；**报告生成后原始视频即时删除** |
 | 个人整合报告 | `/student/reports` | 文本 + 视频双通道同页呈现，左侧历史一键切换 |
-| AI 聊天陪伴 | `/chat` | 多轮心理陪伴对话（微调模型），危机话题自动引导转介 |
+| AI 聊天陪伴 | `/chat` | 多轮心理陪伴对话，危机话题自动引导转介 |
 | 咨询预约 | `/appointment` | 查看教师可约时段 → 提交预约 → 教师审批后生效，可取消 |
 | 师生倾诉 | `/msg` | 与绑定教师一对一私密留言，进入会话后自动标记已读 |
 | 心理科普 | `/articles` | 内置文章 + 教师发布文章 |
@@ -188,25 +179,6 @@ bash ~/ai-psy/rf/train_rf.sh
 - 产物：`/root/autodl-fs/models/` 下 `scl90_*.joblib`×10 + `emotion_rf.joblib` + `meta.json`
 - 详细说明：`ai-psy/rf/README.md`
 
-### 4.2 QLoRA 大模型微调（需 24G 显存，约 13 分钟）
-
-```bash
-bash ~/ai-psy/Qwen-train/train_all.sh            # 自动停 vLLM 腾显存，训完提示恢复
-bash ~/ai-psy/Qwen-train/train_all.sh --fresh    # 忽略检查点从头训练
-```
-
-- 路线：bf16 原版基座 + 4bit NF4 双重量化 + bf16 计算（标准 QLoRA）；LoRA r=8 / α=16 / dropout=0.05，lr=2e-4，3 epoch，等效 batch=8，max_seq=1024
-- 数据：`/root/autodl-fs/dataset/ai_chat/`（三人群对话样本，9:1 切分，仅 assistant 段计 loss）
-- 超参调整：脚本顶部参数区集中修改，或 `python train_qlora.py --rank 16 --lr 5e-4` 直接覆盖
-- 产物：`/root/autodl-tmp/qwen25-7b-lora-ai_chat/`（adapter_config.json + adapter_model.safetensors）
-- **建议训完备份到持久盘**：`cp -r /root/autodl-tmp/qwen25-7b-lora-ai_chat /root/autodl-fs/backup-lora/`
-- 部署：vLLM 启动参数加 `--enable-lora --lora-modules psych-chat=/root/autodl-tmp/qwen25-7b-lora-ai_chat`，`.env` 的 `LLM_LORA_NAME=psych-chat` 与之对应
-- 详细说明：`ai-psy/Qwen-train/README.md`（含模型合并、消融方法）
-
-### 4.3 直接复用已训练适配器（跳过训练）
-
-使用提交材料中的「模型适配器包」：解压到 `/root/autodl-tmp/qwen25-7b-lora-ai_chat/`，重启 vLLM（`pkill -f "vllm serve"` 后按第 4 步重新拉起）即完成挂载。
-
 ---
 
 ## 五、目录结构
@@ -215,7 +187,7 @@ bash ~/ai-psy/Qwen-train/train_all.sh --fresh    # 忽略检查点从头训练
 root-train/
 ├── USER_GUIDE.md                  # 本文档（ai-psy/USER_GUIDE.md）
 ├── env-deployment/                # 服务器环境配置与部署资料
-│   ├── setup_qwen_env.sh          #   一键：推理/微调环境 + 基座
+│   ├── setup_qwen_env.sh          #   一键：推理环境 + 基座
 │   ├── setup_pyfeat_env.sh        #   一键：后端环境 + 权重 + 初始化 + RF 训练
 │   ├── setup_web_env.sh           #   一键：前端环境 + Node.js 20 + 前端依赖
 │   └── 部署手册-新AutoDL实例.md    #   分步部署手册（含每步验证点）
@@ -227,8 +199,7 @@ root-train/
 │   ├── reset_data.py              # 一键清空业务数据（保留内置文章，演示前重置）
 │   ├── run_server.py              # 后端启动入口（默认 :6007；start_all.sh 以 API_PORT 启动、前端占 6006）
 │   ├── pyfeat_gateway.py          # py-feat 视频分析网关（:8002，视频表情分析必需）
-│   ├── rf/                        # 随机森林训练与推理（rf/README.md）
-│   └── Qwen-train/                # 大模型微调工程（Qwen-train/README.md）
+│   └── rf/                        # 随机森林训练与推理（rf/README.md）
 ├── autodl-fs/                     # 文件存储盘数据副本（持久）
 │   ├── dataset/                   #   ai_chat 训练数据 + 题库
 │   └── models/                    #   随机森林 .joblib + meta.json
@@ -255,7 +226,7 @@ root-train/
 | 6 | `ModuleNotFoundError: No module named 'sqlalchemy'` | `pyfeat_env` 只装了 py-feat 依赖，后端依赖未装 | 见 6.2-6 |
 | 7 | `reindex-rag` 报 8001 `Connection refused` | BGE-M3 嵌入服务未启动 | 见 6.2-7 |
 | 8 | 任意接口报 5432 `Connection refused` | 实例重启后 PostgreSQL 未自启 | 见 6.2-8 |
-| 9 | vLLM 报 `Failed to infer device type` / 横幅 `GPU: No devices were found` | 实例处于无卡模式（未挂载 GPU） | 见 6.2-9 |
+| 9 | vLLM 报 `Failed to infer device type` / 横幅 `GPU: No devices were found` | 实例处于 AutoDL「无卡模式」 | 见 6.2-9 |
 | 10 | 调用模型返回 404 `model not found` | `--served-model-name` 与 `.env` 模型名不一致 | 见 6.2-10 |
 | 11 | Agent 带工具请求被 vLLM 拒绝 | 未开启自动工具选择与解析器 | 见 6.2-11 |
 | 12 | 用 `LLM_PROVIDER=mock` 重建索引后聊天也变假回答 | 该开关同时作用于 LLM 与嵌入 | 见 6.2-12 |
@@ -269,7 +240,7 @@ root-train/
 | 20 | 隧道工具填 3000→3000 报「不能相同否则冲突」，填 3000→6006 报「每个套接字地址只允许使用一次」，填 3001→3000 报 `Port forwarding for '127.0.0.1' port '3000' failed to start` | 工具要求两端端口都空闲（它会在本机与实例两侧各起监听）；3000 已被 Next 占用 | 见 6.2-20 |
 | 21 | 视频分析失败：`无法连接视频分析服务… port=8002 … Connection refused` | py-feat 网关进程未启动（重构后旧 `feat_analyzer.py` 已删除，网关由 `pyfeat_gateway.py` 提供） | 见 6.2-21 |
 | 22 | `-bash: ss: command not found` | 镜像未装 `iproute2`，`ss`/`netstat`/`lsof` 均不可用 | 见 6.2-22 |
-| 23 | 用反向代理入口打开网页报「无法访问/连接被拒绝」 | 该入口只映射容器 **6006**，而 6006 是 Flask，前端在 3000 | 见 6.2-23 |
+| 23 | 用 AutoDL 自定义服务打开网页报「无法访问/连接被拒绝」 | 该入口只映射容器 **6006**，而 6006 是 Flask，前端在 3000 | 见 6.2-23 |
 | 24 | `./start_all.sh` 报 `Permission denied` 或 `$'\r': command not found` | Windows 上传丢了可执行位 / 文件是 CRLF 换行 | 见 6.2-24 |
 | 25 | 视频分析失败：网关 `500`，traceback 为 `ValueError: No objects to concatenate`，其上有 `0it [00:00, ?it/s]` | py-feat 用 av 的 `stream.frames` 取总帧数，webm（matroska）该字段恒为 0，`VideoDataset` 长度为 0，`pd.concat` 空列表才炸 | 见 6.2-25 |
 | 26 | 视频测试报 500，网关进度条长时间不结束（如 `125/4976`） | CPU 推理约 3.8s/帧，默认抽帧过密导致超过后端 120s 读超时 | 见 6.2-26 |
@@ -344,12 +315,9 @@ pg_ctlcluster 16 main start
 横幅 `GPU ：No devices were found`、`vLLM is running on UnspecifiedPlatform` 即表示实例无 GPU。处理：控制台关机 → 选择有卡开机；`nvidia-smi -L` 能列出卡型后再启动服务。无卡期间可临时用 `LLM_PROVIDER=mock` 跑通业务功能（测评、报告、预约、消息不依赖 GPU），或把 `.env` 切到 `LLM_PROVIDER=remote` 走远程 OpenAI 兼容 API。
 
 **10. 模型名不匹配 404**
-三处名称必须一致：
+两处名称必须一致：
 - 主模型 `--served-model-name Qwen2.5-7B-Instruct` ↔ `.env` 的 `LLM_MODEL`
-- `--lora-modules psych-chat=...` ↔ `.env` 的 `LLM_LORA_NAME=psych-chat`
 - 嵌入 `--served-model-name BGE-M3` ↔ `.env` 的 `EMBEDDING_MODEL=BGE-M3`
-
-未挂 LoRA 时必须把 `.env` 的 `LLM_LORA_NAME` 留空，否则后端仍请求 `psych-chat` 而服务端无此模型。
 
 **11. 工具调用被拒**
 vLLM 启动参数必须带：
@@ -381,10 +349,9 @@ vllm serve BAAI/bge-m3 --task embed --port 8001 \
 vllm serve /root/autodl-tmp/Qwen2.5-7B-Instruct --port 8000 \
   --served-model-name Qwen2.5-7B-Instruct --gpu-memory-utilization 0.86 \
   --max-model-len 8192 \
-  --enable-auto-tool-choice --tool-call-parser hermes \
-  --enable-lora --lora-modules psych-chat=/root/autodl-tmp/qwen25-7b-lora-ai_chat
+  --enable-auto-tool-choice --tool-call-parser hermes
 ```
-仍报同一错误时按 `8192 → 4096 → 2048` 递减；16G 卡建议 `0.90 + 2048` 且不挂 LoRA。两个 vLLM 进程的 `gpu-memory-utilization` 之和不要超过 0.95，避免互相挤爆。<br>
+仍报同一错误时按 `8192 → 4096 → 2048` 递减；16G 卡建议 `0.90 + 2048`。两个 vLLM 进程的 `gpu-memory-utilization` 之和不要超过 0.95，避免互相挤爆。<br>
 排查顺序：先 `nvidia-smi` 看总显存与嵌入进程占用，再定比例；不要盲目把主模型调到 0.95。
 
 **16. `vllm: command not found`**
@@ -393,7 +360,7 @@ vLLM 只装在 `qwen_env`，`pyfeat_env` 里没有。启动前先切环境并确
 conda activate qwen_env
 which vllm        # 应为 /root/miniconda-new/envs/qwen_env/bin/vllm
 ```
-环境分工：`qwen_env` 跑 vLLM（嵌入 + 主模型）与微调；`pyfeat_env` 跑 Flask、`reindex-rag`、RF 训练。
+环境分工：`qwen_env` 跑 vLLM（嵌入 + 主模型）；`pyfeat_env` 跑 Flask、`reindex-rag`、RF 训练。
 
 **17. `npm: command not found`**
 镜像未预装 Node.js，且 `apt install nodejs` 在 Ubuntu 22.04 只给 v12，不满足 Next 14 要求的 ≥18.17。用 conda 建独立环境：
@@ -424,10 +391,10 @@ BACKEND_URL=http://127.0.0.1:6007 node node_modules/next/dist/bin/next start -p 
 注意：`.next` 必须在构建成功前删除，否则 `next start` 会报找不到生产构建；另外跨平台上传 `node_modules` / `package-lock.json` 容易带入平台专用二进制冲突，**部署到服务器一律重装依赖**，不要随代码上传。
 
 **19. 打开 6006 显示 `{"error":"接口不存在"}`**
-Flask 只注册 `/api/*`，根路径 `/` 一律返回该 JSON，说明后端其实是健康的，只是你打开的是后端入口而不是前端。前端 Next 默认在 3000；反向代理入口固定映射 6006，因此有两种做法：本机 `ssh -L` 把 3000 转出来（见 6.2-20），或把前端挪到 6006、后端退到 6007（见 6.2-23）。端口职责：3000 前端、6006 后端/平台入口、8000 主模型、8001 嵌入、8002 py-feat 网关。
+Flask 只注册 `/api/*`，根路径 `/` 一律返回该 JSON，说明后端其实是健康的，只是你打开的是后端入口而不是前端。前端 Next 默认在 3000；AutoDL 自定义服务固定映射 6006，因此有两种做法：本机 `ssh -L` 把 3000 转出来（见 6.2-20），或把前端挪到 6006、后端退到 6007（见 6.2-23）。端口职责：3000 前端、6006 后端/平台入口、8000 主模型、8001 嵌入、8002 py-feat 网关。
 
 **20. 隧道工具无法访问 3000**
-平台隧道/代理工具的两条硬限制：**「代理到本地端口」与「代理到远程端口」不能相同**（填 3000→3000 会弹「不能相同否则冲突」）；**本地端口同一时间只能被一个监听占用**（填 3000→6006 会弹 Windows 错误「通常每个套接字地址(协议/网络地址/端口)只允许使用一次」，即本地 3000 已被上一次的代理仍在占用）。按以下顺序处理：
+AutoDL 隧道工具的两条硬限制：**「代理到本地端口」与「代理到远程端口」不能相同**（填 3000→3000 会弹「不能相同否则冲突」）；**本地端口同一时间只能被一个监听占用**（填 3000→6006 会弹 Windows 错误「通常每个套接字地址(协议/网络地址/端口)只允许使用一次」，即本地 3000 已被上一次的代理仍在占用）。按以下顺序处理：
 
 1. 先在工具里点「停止代理」，确认下方状态不再显示「代理中」；仍报占用说明是本机上一个残留监听，换端口最简单。
 2. 重新填一组**不冲突且语义正确**的映射：**代理到本地端口 `3001`、代理到远程端口 `3000`**（本地≠远程，满足工具约束；浏览器访问 `http://127.0.0.1:3001` 即为服务器前端 3000）。
@@ -435,13 +402,13 @@ Flask 只注册 `/api/*`，根路径 `/` 一律返回该 JSON，说明后端其�
 
 命令行方案（本地已有 OpenSSH，PowerShell 执行，保持窗口不关）：
 ```powershell
-ssh -p <端口> root@<服务器地址> `
+ssh -p 26691 root@connect.cqa1.seetacloud.com `
   -L 127.0.0.1:3001:127.0.0.1:3000 `
   -L 127.0.0.1:6006:127.0.0.1:6006 -N
 ```
 端口与主机以实例当前 SSH 登录指令为准。之后浏览器访问 `http://127.0.0.1:3001`（前端），后端仍可直接 `curl http://127.0.0.1:6006/api/health`。
 
-平台控制台方案：把「自定义服务」入口端口设为 **3000**，用控制台给出的公网地址访问前端。
+AutoDL 控制台方案：把「自定义服务」端口设为 **3000**，用控制台给出的公网地址访问前端。
 
 注意：本地端口与远程端口互换（如本地 3000 映到远程 3001）不是等价转发，远程并没有监听 3001，访问会失败，不要这样填。
 
@@ -452,21 +419,21 @@ ssh -p <端口> root@<服务器地址> `
 curl -s -o /dev/null -w '3000=%{http_code}\n' http://127.0.0.1:3000   # 200/404 = 被 Next 占用
 curl -s -o /dev/null -w '6006=%{http_code}\n' http://127.0.0.1:6006   # 200 = Flask 在跑
 ```
-若 3000 确实被 node 占用，就别再用这个工具暴露前端（它抢不到该端口），改用上面的 `ssh -L`（`-L` 只在本机起监听，远程 3000 只是转发目标，不要求空闲）或平台控制台的自定义服务入口；若 3000 空着，说明前端进程没起，先按第 4 步「终端 5」把 Next 拉起来再试。
+若 3000 确实被 node 占用，就别再用这个工具暴露前端（它抢不到该端口），改用上面的 `ssh -L`（`-L` 只在本机起监听，远程 3000 只是转发目标，不要求空闲）或 AutoDL 控制台自定义服务；若 3000 空着，说明前端进程没起，先按第 3 步「终端 5」把 Next 拉起来再试。
 
 **21. 视频分析失败：8002 Connection refused**
-`POST /api/face/analyze` 的后端链路是「Flask 6006 → py-feat 网关 8002 → 聚合指标 → 大模型生成报告」。重构时旧的 `feat_analyzer.py` 已删除，网关改由项目根目录的 `pyfeat_gateway.py` 独立进程提供，**未启动时后端必然报 8002 拒绝连接**。启动与验证：
+`POST /api/face/analyze` 的后端链路是「Flask 6007 → py-feat 网关 8002 → 聚合指标 → 大模型生成报告」。重构时旧的 `feat_analyzer.py` 已删除，网关改由项目根目录的 `pyfeat_gateway.py` 独立进程提供，**未启动时后端必然报 8002 拒绝连接**。启动与验证：
 ```bash
 conda activate pyfeat_env
 cd ~/ai-psy && python pyfeat_gateway.py      # 监听 0.0.0.0:8002，与 Flask 同环境即可
 # 另开终端验证（返回 {"status":"ok","detector_loaded":false} 即说明进程已起）
 curl http://127.0.0.1:8002/health
 ```
-首次分析会现场加载 py-feat 权重（数十秒），之后进程内复用；检测器为 CPU 串行推理，网关默认隔帧采样（`PYFEAT_SKIP_FRAMES=2`，10 秒视频约 150 帧）。若后端报 `Read timed out`（后端对该网关的读超时为 120 秒），说明机器偏慢，用 `PYFEAT_SKIP_FRAMES=4 python pyfeat_gateway.py` 重启网关即可。若返回 `未检测到人脸`，属于视频质量问题，不是服务故障。
+首次分析会现场加载 py-feat 权重（数十秒），之后进程内复用；检测器为 CPU 串行推理，网关用 ffmpeg 按固定 2fps 抽帧并降采样到上限 `PYFEAT_MAX_FRAMES`（默认 10 帧，约 20~30 秒）。若后端报 `Read timed out`（后端对该网关的读超时为 120 秒），说明机器偏慢，可调低 `PYFEAT_EXTRACT_FPS`（如 1）或 `PYFEAT_MAX_FRAMES` 后重启网关。若返回 `未检测到人脸`，属于视频质量问题，不是服务故障。
 
 排障顺序：
 1. 先确认 8002 进程在跑（`ps aux | grep pyfeat_gateway`），再确认 `.env` 的 `PYFEAT_GATEWAY_URL` 未被改成别的地址/端口。用 6.2-22 的探活脚本可一眼看出：正常部署时 3000/6006/8000/8001 均「监听中」，只有 8002「未监听」就是本条故障。
-2. 报 `No such file or directory ... July4_AU*_XGB.ubj`：py-feat 权重未预置，执行 `bash ~/env-deployment/setup_pyfeat_env.sh feat` 补齐离线权重（需可访问 GitHub 的网络）。
+2. 报 `No such file or directory ... July4_AU*_XGB.ubj`：py-feat 权重未预置，执行 `bash ~/env-deployment/setup_pyfeat_env.sh feat` 补齐离线权重（需先 `source /etc/network_turbo`）。
 3. 报 `ModuleNotFoundError: No module named 'feat'`：网关必须在 `pyfeat_env` 里启动（`conda activate pyfeat_env`），不要在 `qwen_env` 或系统 python 里跑。
 4. 报 `未上传视频文件` / `仅支持 webm / mp4 / mov`：网关契约是 multipart 字段 `video`，由前端 `FormData.append('video', blob)` 发起，不是 JSON 接口。
 5. 只想先验收其他功能、暂不做视频分析：可在 `.env` 设 `LLM_PROVIDER=mock` 让后端返回示例指标（注意该开关同时影响聊天与嵌入，验收完务必改回 `vllm` 并重建索引，见 6.2-12）。
@@ -512,7 +479,7 @@ apt update && apt install -y iproute2 net-tools
 端口职责对照：3000 前端 Next、6006 Flask、8000 主模型、8001 BGE-M3、8002 py-feat 网关。
 
 **23. 自定义服务打开是「无法访问 / 连接被拒绝」**
-平台「自定义服务」只把容器 **6006** 暴露到公网，入口地址形如 `https://<平台域名>:端口`（以控制台给出的地址为准）。当前 6006 是 Flask（根路径返回 `{"error":"接口不存在"}`），前端 Next 在 3000，所以直接用该入口一定打不开前端；实例重启/换卡后入口地址还会变，用旧链接则表现为「连接被拒绝」。
+AutoDL「自定义服务」只把容器 **6006** 暴露到公网，入口地址形如 `https://xxx.autodl.com:端口`。当前 6006 是 Flask（根路径返回 `{"error":"接口不存在"}`），前端 Next 在 3000，所以直接用该入口一定打不开前端；实例重启/换卡后入口地址还会变，用旧链接则表现为「连接被拒绝」。
 
 处理顺序：
 1. 先回控制台重新点「自定义服务」，复制**当前**地址再试。地址过期是最常见的「拒绝连接」原因，零改动。
@@ -622,7 +589,7 @@ PYFEAT_SKIP_FRAMES=5  ./start_all.sh restart  # 60 帧，更细但可能超时
 排查要点：
 - 重启前先看网关是否还在跑旧的长任务，`restart` 会按进程特征清理 `pyfeat_gateway.py`，但**已开始的单次分析不会被中断**，必要时 `pkill -f pyfeat_gateway.py` 后再起。
 - 后端读超时已从 120s 放宽到 `PYFEAT_TIMEOUT_SECONDS`（默认 300s，`start_all.sh` 已透传）。30 帧 × 3.8s ≈ 114s 原本正好卡在 120s 临界线上，是真会偶发 500 的原因。
-- 若机器更慢，可把 `PYFEAT_MAX_FRAMES` 调小（如 15）换取更短等待；调大超时意义有限，Next 与反向代理也有各自的等待上限。
+- 若机器更慢，可把 `PYFEAT_MAX_FRAMES` 调小（如 15）换取更短等待；调大超时意义有限，Next 与 AutoDL 反向代理也有各自的等待上限。
 - 若返回 422 而日志无异常，是「未检测到人脸」，属业务正常分支（光线不足、人脸太小、镜头偏移），换正对镜头重录即可。
 
 ---

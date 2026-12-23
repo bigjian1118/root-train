@@ -8,7 +8,7 @@ import type { Role } from '@/lib/types';
 import { useAuthStore } from '@/store/use-auth-store';
 
 const TEACHER_FALLBACK = '/teacher/reports';
-const STUDENT_FALLBACK = '/student/reports';
+const STUDENT_FALLBACK = '/test/report';
 
 interface AuthGuardProps {
   children: ReactNode;

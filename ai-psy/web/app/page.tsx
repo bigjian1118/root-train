@@ -6,8 +6,11 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 
 import { AuthGuard } from '@/components/business/auth-guard';
+import { VoiceInputButton } from '@/components/business/voice-input-button';
+import { useConfig } from '@/hooks/use-config';
 import { getJson, postJson } from '@/lib/api';
 import type { Article, ArticlesResponse } from '@/lib/types';
+import { insertAtSelection } from '@/lib/utils';
 import { useAuthStore } from '@/store/use-auth-store';
 
 // 1:1 复刻旧版 static/js/index.js：pageSize=12、标题本地过滤（防抖 250ms）、
@@ -66,11 +69,11 @@ function HomeTopbar() {
   };
 
   return (
-    <header className="aic-topbar">
-      <Link href="/" className="aic-logo">
+    <header className="ui-topbar">
+      <Link href="/" className="ui-logo">
         心晴<span>·</span>AI 心理空间
       </Link>
-      <nav className="aic-nav">
+      <nav className="ui-nav">
         {/* 旧版 auth.js：.student-feature 入口对教师隐藏（点进去会被学生角色守卫弹回） */}
         {isTeacher ? null : (
           <>
@@ -84,15 +87,15 @@ function HomeTopbar() {
         {isTeacher ? <Link href="/teacher/materials">素材库</Link> : null}
         {/* 旧版逻辑：/api/msg/unread 返回后才显示入口；请求失败也放行入口、不加红点 */}
         {!unreadQuery.isLoading ? (
-          <Link href={isTeacher ? '/teacher/msg' : '/msg'} className="aic-msg-entry">
+          <Link href={isTeacher ? '/teacher/msg' : '/msg'} className="ui-msg-entry">
             师生倾诉
             {unreadTotal > 0 ? (
-              <span className="aic-msg-badge">{unreadTotal > 99 ? '99+' : String(unreadTotal)}</span>
+              <span className="ui-msg-badge">{unreadTotal > 99 ? '99+' : String(unreadTotal)}</span>
             ) : null}
           </Link>
         ) : null}
         {user ? (
-          <span className="aic-auth-badge">
+          <span className="ui-auth-badge">
             <span className="who">
               你好，<b>{user.name}</b>
             </span>
@@ -122,7 +125,7 @@ function BackToTop() {
   return (
     <button
       type="button"
-      className={`aic-back-top${shown ? ' show' : ''}`}
+      className={`ui-back-top${shown ? ' show' : ''}`}
       aria-label="回到顶部"
       onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
     >
@@ -138,6 +141,7 @@ function HomeArticles() {
   const [keyword, setKeyword] = useState('');
   const [debouncedKeyword, setDebouncedKeyword] = useState('');
   const searchRef = useRef<HTMLInputElement>(null);
+  const configQuery = useConfig();
 
   // 旧版防抖 250ms
   useEffect(() => {
@@ -163,60 +167,78 @@ function HomeArticles() {
   };
 
   return (
-    <div className="aic-article-wrap">
+    <div className="ui-article-wrap">
       <div className="mb-5 px-2">
         <h2>心理科普文章</h2>
-        <p className="aic-arc-sub">科学 · 正向 · 治愈 · 落地，陪你在成长路上照顾好自己</p>
+        <p className="ui-arc-sub">科学 · 正向 · 治愈 · 落地，陪你在成长路上照顾好自己</p>
       </div>
 
-      <div className="aic-arc-search">
-        <input
-          ref={searchRef}
-          type="text"
-          id="arcSearch"
-          value={keyword}
-          onChange={(event) => setKeyword(event.target.value)}
-          placeholder="搜索标题或正文关键词，如：焦虑、睡眠、考试…"
-          aria-label="搜索心理科普文章"
-        />
-        <button
-          type="button"
-          id="arcSearchClear"
-          hidden={!keyword}
-          aria-label="清空搜索"
-          onClick={() => {
-            setKeyword('');
-            searchRef.current?.focus();
-          }}
-        >
-          ✕
-        </button>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+        <div className="ui-arc-search" style={{ flex: 1 }}>
+          <input
+            ref={searchRef}
+            type="text"
+            id="arcSearch"
+            value={keyword}
+            onChange={(event) => setKeyword(event.target.value)}
+            placeholder="搜索标题或正文关键词，如：焦虑、睡眠、考试…"
+            aria-label="搜索心理科普文章"
+          />
+          <button
+            type="button"
+            id="arcSearchClear"
+            hidden={!keyword}
+            aria-label="清空搜索"
+            onClick={() => {
+              setKeyword('');
+              searchRef.current?.focus();
+            }}
+          >
+            ✕
+          </button>
+        </div>
+        {configQuery.data?.asr_enabled ? (
+          <VoiceInputButton
+            onText={(text) => {
+              const el = searchRef.current;
+              const { next, cursor } = insertAtSelection(
+                keyword, text, el?.selectionStart ?? null, el?.selectionEnd ?? null,
+              );
+              setKeyword(next);
+              window.requestAnimationFrame(() => {
+                el?.focus();
+                el?.setSelectionRange(cursor, cursor);
+              });
+            }}
+            title="语音搜索文章"
+          />
+        ) : null}
       </div>
 
-      {listQuery.isLoading ? <div className="aic-loading">加载中…</div> : null}
+      {listQuery.isLoading ? <div className="ui-loading">加载中…</div> : null}
 
-      {listQuery.isError ? <p className="aic-empty-tip">加载失败，请稍后重试。</p> : null}
+      {listQuery.isError ? <p className="ui-empty-tip">加载失败，请稍后重试。</p> : null}
 
       {!listQuery.isLoading && !listQuery.isError ? (
         visibleArticles.length === 0 ? (
-          <p className="aic-empty-tip">
+          <p className="ui-empty-tip">
             未找到相关科普文章 😶‍🌫️
             <br />
             <span style={{ fontSize: 12, color: '#9cb0bd' }}>换个关键词试试吧~</span>
           </p>
         ) : (
-          <div className="aic-article-list">
+          <div className="ui-article-list">
             {visibleArticles.map((article) => (
-              <Link key={article.id} href={`/articles/${article.id}`} className="aic-arc-card">
-                <div className="aic-arc-info">
-                  <h3 className="aic-arc-title">{article.title}</h3>
-                  <p className="aic-arc-summary">{article.summary}</p>
-                  <span className="aic-arc-tags">
-                    <em className="aic-arc-src">📌 {shortSource(article.source)}</em>
-                    <em className="aic-arc-date">📅 {fmtDate(article.created_at)}</em>
+              <Link key={article.id} href={`/articles/${article.id}`} className="ui-arc-card">
+                <div className="ui-arc-info">
+                  <h3 className="ui-arc-title">{article.title}</h3>
+                  <p className="ui-arc-summary">{article.summary}</p>
+                  <span className="ui-arc-tags">
+                    <em className="ui-arc-src">📌 {shortSource(article.source)}</em>
+                    <em className="ui-arc-date">📅 {fmtDate(article.created_at)}</em>
                   </span>
                 </div>
-                <span className="aic-arc-go">阅读全文 →</span>
+                <span className="ui-arc-go">阅读全文 →</span>
               </Link>
             ))}
           </div>
@@ -225,21 +247,21 @@ function HomeArticles() {
 
       {/* 旧版逻辑：搜索状态隐藏分页；仅一页时隐藏分页；首末页隐藏对应按钮 */}
       {!searching && !listQuery.isLoading && !listQuery.isError && totalPages > 1 ? (
-        <div className="aic-pager">
+        <div className="ui-pager">
           <button
             type="button"
-            className="aic-page-btn"
+            className="ui-page-btn"
             hidden={page <= 1}
             onClick={() => gotoPage(page - 1)}
           >
             上一页
           </button>
-          <span className="aic-page-info">
+          <span className="ui-page-info">
             第 {page} / {totalPages} 页
           </span>
           <button
             type="button"
-            className="aic-page-btn"
+            className="ui-page-btn"
             hidden={page >= totalPages}
             onClick={() => gotoPage(page + 1)}
           >
@@ -270,22 +292,22 @@ function HomeContent() {
     <div className="relative flex min-h-screen flex-col overflow-hidden">
       <HomeTopbar />
 
-      <main className="aic-hero">
+      <main className="ui-hero">
         <div className="hero-glow glow-a" />
         <div className="hero-glow glow-b" />
-        <h1 className="aic-title">
+        <h1 className="ui-title">
           看见每一种情绪
           <br />
           <em>陪伴每一段成长</em>
         </h1>
-        <p className="aic-subtitle">AI 驱动 · 温暖治愈 · 科学量表 · 守护青少年心灵</p>
+        <p className="ui-subtitle">AI 驱动 · 温暖治愈 · 科学量表 · 守护青少年心灵</p>
 
         <div className="w-full">
           <HomeArticles />
         </div>
       </main>
 
-      <footer className="aic-footer">
+      <footer className="ui-footer">
         ⚠️ 本平台 AI 分析仅供参考，不能替代专业心理诊断与治疗。 如需帮助请拨打心理援助热线
         400-161-9995。
       </footer>

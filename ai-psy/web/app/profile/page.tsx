@@ -362,51 +362,53 @@ function ProfileContent() {
   ];
 
   return (
-    <div className="aic-profile-layout">
-      <aside className="aic-sidebar">
-        <Link href="/" className="aic-side-brand">
+    <div className="ui-profile-layout">
+      <aside className="ui-sidebar">
+        <Link href="/" className="ui-side-brand">
           🌿 心晴 · 个人中心
         </Link>
-        <button type="button" className="aic-nav-item active">
+        <button type="button" className="ui-nav-item active">
           👤 个人信息
         </button>
         {!isTeacher ? (
           <>
-            <Link href="/chat" className="aic-nav-item">💬 AI 聊天助手</Link>
-            <Link href="/face" className="aic-nav-item">📷 人脸视频分析</Link>
-            <Link href="/test" className="aic-nav-item">📋 场景化心理测评</Link>
-            <Link href="/appointment" className="aic-nav-item">🗓️ 心理咨询预约</Link>
-            <Link href="/articles" className="aic-nav-item">📖 心理科普文章</Link>
+            <Link href="/chat" className="ui-nav-item">💬 AI 聊天助手</Link>
+            <Link href="/face" className="ui-nav-item">📷 人脸视频分析</Link>
+            <Link href="/test" className="ui-nav-item">📋 场景化心理测评</Link>
+            <Link href="/appointment" className="ui-nav-item">🗓️ 心理咨询预约</Link>
+            <Link href="/articles" className="ui-nav-item">📖 心理科普文章</Link>
             {/* 入口改指学生版专属报告页（左右分栏新版）；原 /student/reports 列表页保留不删 */}
             <Link
               href="/test/report"
-              className="aic-nav-item"
+              className="ui-nav-item"
               onClick={clearReportUnread}
             >
               🗂️ 我的心理测试报告
-              {reportUnread ? <span className="aic-nav-dot" aria-label="有新报告" /> : null}
+              {reportUnread ? <span className="ui-nav-dot" aria-label="有新报告" /> : null}
             </Link>
           </>
         ) : (
           <>
-            <Link href="/teacher/reports" className="aic-nav-item">
+            <Link href="/teacher/reports" className="ui-nav-item">
               🗂️ 班级测评报告
-              {aiUnread > 0 ? <span className="aic-nav-dot" aria-label="有新AI综合报告" /> : null}
+              {aiUnread > 0 ? <span className="ui-nav-dot" aria-label="有新AI综合报告" /> : null}
             </Link>
-            <Link href="/teacher/appointment" className="aic-nav-item">🗓️ 预约管理</Link>
-            <Link href="/teacher/materials" className="aic-nav-item">📚 心理活动素材库</Link>
-            <Link href="/teacher/articles" className="aic-nav-item">📰 心理推文</Link>
+            <Link href="/teacher/follow-up" className="ui-nav-item">🌱 教师跟进</Link>
+            <Link href="/teacher/appointment" className="ui-nav-item">🗓️ 预约管理</Link>
+            <Link href="/teacher/materials" className="ui-nav-item">📚 心理活动素材库</Link>
+            <Link href="/teacher/articles" className="ui-nav-item">📰 心理推文</Link>
+            <Link href="/teacher/safety" className="ui-nav-item">🛡️ AI 安全兜底</Link>
           </>
         )}
         {!unreadQuery.isLoading ? (
           <Link
             href={isTeacher ? '/teacher/msg' : '/msg'}
-            className="aic-nav-item"
+            className="ui-nav-item"
             style={{ position: 'relative' }}
           >
             💌 师生倾诉
             {unreadTotal > 0 ? (
-              <span className="aic-msg-badge">
+              <span className="ui-msg-badge">
                 {unreadTotal > 99 ? '99+' : String(unreadTotal)}
               </span>
             ) : null}
@@ -414,7 +416,7 @@ function ProfileContent() {
         ) : null}
         <button
           type="button"
-          className="aic-nav-item aic-nav-logout"
+          className="ui-nav-item ui-nav-logout"
           onClick={() => void handleLogout()}
           disabled={loggingOut}
         >
@@ -422,14 +424,14 @@ function ProfileContent() {
         </button>
       </aside>
 
-      <main className="aic-profile-main">
+      <main className="ui-profile-main">
         <h1>个人信息</h1>
         <p className="sub">以下展示你注册时填写的全部信息（内部编号 id 不对外显示）。</p>
 
         {profileQuery.isLoading ? (
-          <div className="aic-info-card">
-            <div className="aic-info-fields">
-              <p className="aic-loading-tip">加载中…</p>
+          <div className="ui-info-card">
+            <div className="ui-info-fields">
+              <p className="ui-loading-tip">加载中…</p>
             </div>
           </div>
         ) : null}
@@ -446,15 +448,15 @@ function ProfileContent() {
         ) : null}
 
         {profile ? (
-          <div className="aic-info-card">
-            <div className="aic-info-fields">
+          <div className="ui-info-card">
+            <div className="ui-info-fields">
               {rows.map((row) => (
-                <div key={row.label} className="aic-field-row">
-                  <span className="aic-fk">{row.label}</span>
+                <div key={row.label} className="ui-field-row">
+                  <span className="ui-fk">{row.label}</span>
                   {editing && row.key === 'classes' ? (
                     <div className="min-w-0 flex-1 space-y-2">
                       {classOptionsQuery.isLoading ? (
-                        <p className="aic-loading-tip">班级列表加载中…</p>
+                        <p className="ui-loading-tip">班级列表加载中…</p>
                       ) : classOptionsQuery.isError ? (
                         <div className="flex items-center gap-3 text-sm text-destructive">
                           班级列表加载失败
@@ -473,28 +475,28 @@ function ProfileContent() {
                     </div>
                   ) : editing && row.key === 'name' ? (
                     <input
-                      className="aic-edit-input"
+                      className="ui-edit-input"
                       value={name}
                       placeholder="请输入姓名"
                       onChange={(event) => setName(event.target.value)}
                     />
                   ) : editing && row.key === 'phone' ? (
                     <input
-                      className="aic-edit-input"
+                      className="ui-edit-input"
                       value={phone}
                       placeholder="请输入手机号（登录凭据）"
                       onChange={(event) => setPhone(event.target.value)}
                     />
                   ) : (
-                    <span className="aic-fv">{row.value}</span>
+                    <span className="ui-fv">{row.value}</span>
                   )}
                 </div>
               ))}
               {editing ? (
-                <div className="aic-edit-actions">
+                <div className="ui-edit-actions">
                   <button
                     type="button"
-                    className="aic-btn-save"
+                    className="ui-btn-save"
                     disabled={saving}
                     onClick={() => void handleSave()}
                   >
@@ -502,7 +504,7 @@ function ProfileContent() {
                   </button>
                   <button
                     type="button"
-                    className="aic-btn-cancel-plain"
+                    className="ui-btn-cancel-plain"
                     disabled={saving}
                     onClick={() => setEditing(false)}
                   >
@@ -512,7 +514,7 @@ function ProfileContent() {
               ) : null}
             </div>
             {!editing ? (
-              <button type="button" className="aic-btn-edit" onClick={startEdit}>
+              <button type="button" className="ui-btn-edit" onClick={startEdit}>
                 ✏️ 编辑
               </button>
             ) : null}

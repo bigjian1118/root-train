@@ -38,9 +38,7 @@ except ModuleNotFoundError as exc:
     print(
         f"[错误] 当前 Python 环境缺少依赖（{exc.name}）。\n"
         "请先激活后端环境后重试：\n"
-        "  conda activate pyfeat_env && python reset_data.py\n"
-        "或直接使用一键脚本（会自动定位 conda 环境）：\n"
-        "  ./start_all.sh reset",
+        "  conda activate pyfeat_env && python reset_data.py",
         file=sys.stderr,
     )
     sys.exit(3)

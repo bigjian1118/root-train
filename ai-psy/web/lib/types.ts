@@ -33,6 +33,8 @@ export interface Scenario {
 export interface AppConfig {
   scenarios: Scenario[];
   mock?: boolean;
+  /** 是否配置了语音识别服务 */
+  asr_enabled?: boolean;
 }
 
 /** 后端固定返回中文字段名，不能改成驼峰，否则计分与归档规则会错位。 */
@@ -119,6 +121,141 @@ export interface TextReportSummary extends Scl90FactorColumns {
   scores?: Scl90Scores;
   status?: ReportStatus;
   error_message?: string | null;
+  /** 高危报告通知班主任状态：pending / notified */
+  notify_status?: string;
+}
+
+/** GET /api/teacher/dashboard-stats：班级应测/视频聚合。 */
+export interface DashboardClassStat {
+  name: string;
+  student_total: number;
+  video_done: number;
+  video_negative_pct: number | null;
+}
+
+/** 视频报告轻量条目（供趋势/交叉印证使用）。 */
+export interface DashboardVideoItem {
+  student_id: string;
+  class: string;
+  created_at: number | null;
+  negative_pct: number;
+  dominant_emotion: string;
+  status: string;
+}
+
+export interface DashboardStatsResponse {
+  classes: DashboardClassStat[];
+  videos: DashboardVideoItem[];
+}
+
+/** 未测名单：当前班级中没有任何文本测评报告的在读学生。 */
+export interface UnmeasuredStudent {
+  student_id: string;
+  student_name: string;
+  student_no: string;
+  class: string;
+  /** 当前教师最近一次提醒的秒级时间戳，0 表示未提醒 */
+  last_reminded_at?: number;
+}
+
+export type InterventionStatus = 'pending' | 'contacted' | 'referred' | 'closed';
+
+export interface InterventionCaseLog {
+  status: InterventionStatus;
+  note: string;
+  at: number;
+}
+
+/** 干预类型：个体咨询 / 团体辅导 / 家校沟通 / 自主调适 */
+export type InterventionType = 'individual' | 'group' | 'family' | 'self';
+
+export interface InterventionCase {
+  id: string;
+  student_id: string;
+  student_name: string;
+  class: string;
+  risk_level: 'high' | 'medium' | 'low';
+  status: InterventionStatus;
+  note: string;
+  next_follow_up_at: number;
+  history: InterventionCaseLog[];
+  /** 存量跟进单可能为空 */
+  intervention_type?: InterventionType | null;
+  created_at: number;
+  updated_at: number;
+}
+
+export interface InterventionCasesResponse {
+  cases: InterventionCase[];
+}
+
+/** 干预前/后报告的轻量指标，风险等级由前端 riskLevel 统一计算 */
+export interface FollowUpReportMetric {
+  report_id: string;
+  total_score: number | null;
+  factor_avgs: Record<string, number | null>;
+  crisis: number;
+  submitted_at: number | null;
+}
+
+export interface FollowUpItem extends InterventionCase {
+  baseline: FollowUpReportMetric | null;
+  latest: FollowUpReportMetric | null;
+  has_review: boolean;
+}
+
+export interface FollowUpsResponse {
+  items: FollowUpItem[];
+}
+
+export interface RemindUnmeasuredResponse {
+  ok: boolean;
+  sent: number;
+  skipped: number;
+  sent_ids: string[];
+}
+
+export interface UnmeasuredResponse {
+  class: string;
+  classes: string[];
+  students: UnmeasuredStudent[];
+  total: number;
+  /** 当前范围的应测人数（不含已注销） */
+  student_total: number;
+  /** 应测人数中已完成文本测评的人数 */
+  tested: number;
+}
+
+/** 班级简报的聚合输入：只含数字，不含学生姓名。 */
+export interface ClassBriefingStats {
+  total_students: number;
+  tested: number;
+  text_pct: number;
+  high: number;
+  medium: number;
+  low: number;
+  normal: number;
+  video_done: number;
+  video_pct: number;
+  new_high: number;
+  downgraded: number;
+  high_delta: number;
+}
+
+export interface ClassBriefingFactor {
+  name: string;
+  avg: number;
+  over: number;
+}
+
+export interface ClassBriefingResponse {
+  ok: boolean;
+  class: string;
+  range: string;
+  content: string;
+  /** ai=大模型生成；rule=AI 不可用时的规则兜底 */
+  source: 'ai' | 'rule';
+  generated_at: number;
 }
 
 /** 文字测评详情：详情接口始终返回重算后的完整 scores。 */
@@ -259,6 +396,7 @@ export interface Article {
   id: string;
   title: string;
   summary: string;
+  category?: string;
   /** 学生端为后端转好的 HTML，教师端为原始编辑文本。 */
   content: string;
   cover?: string;
@@ -467,6 +605,8 @@ export interface ConversationsResponse {
 
 export interface ArticlesResponse extends Paged<Article> {
   articles: Article[];
+  /** 学生端筛选项：全部上架文章出现过的分类（含教师自定义） */
+  categories?: string[];
 }
 
 /** 请求错误类型由 lib/api.ts 实现，这里仅导出类型供页面按需引用。 */

@@ -12,22 +12,22 @@ function TestContent() {
       role="student"
       pageClassName="mx-auto min-h-screen max-w-[860px] px-[36px] pb-[70px] pt-[20px]"
     >
-      <h1 className="aic-page-title">心理测评选择</h1>
-      <p className="aic-page-sub">
+      <h1 className="ui-page-title">心理测评选择</h1>
+      <p className="ui-page-sub">
         请根据自身情况选择量表进行测评，测评结果仅作为心理健康筛查参考。
       </p>
 
-      <div className="aic-scale-list">
-        <Link className="aic-scale-card" href="/test/scl90">
-          <div className="aic-scale-emoji">📋</div>
-          <div className="aic-scale-body">
+      <div className="ui-scale-list">
+        <Link className="ui-scale-card" href="/test/scl90">
+          <div className="ui-scale-emoji">📋</div>
+          <div className="ui-scale-body">
             <h3>SCL-90症状自评量表</h3>
-            <div className="aic-scale-meta">
-              <span className="aic-chip aic-chip-green">适用人群：高中生及大学生</span>
+            <div className="ui-scale-meta">
+              <span className="ui-chip ui-chip-green">适用人群：高中生及大学生</span>
             </div>
             <p>适用于高中生及大学生，快速了解最近一周的心理健康状况。</p>
           </div>
-          <span className="aic-scale-btn">点击进入 →</span>
+          <span className="ui-scale-btn">点击进入 →</span>
         </Link>
       </div>
     </AppShell>

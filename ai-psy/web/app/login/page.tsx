@@ -37,7 +37,7 @@ function PasswordField({
   label, placeholder, value, visible, onToggle, onChange, error,
 }: PasswordFieldProps) {
   return (
-    <div className="aic-field">
+    <div className="ui-field">
       <label>{label}</label>
       <div className="relative">
         <input
@@ -58,7 +58,7 @@ function PasswordField({
         </button>
       </div>
       {error ? (
-        <p className="aic-class-hint" style={{ color: '#d9534f' }}>{error}</p>
+        <p className="ui-class-hint" style={{ color: '#d9534f' }}>{error}</p>
       ) : null}
     </div>
   );
@@ -239,23 +239,35 @@ function AuthPageInner() {
   };
 
   return (
-    <div className="relative flex min-h-screen items-center justify-center overflow-x-hidden">
-      {/* 背景光斑（login.css .bg-glow：左上浅蓝 480px、右下淡金 540px，blur100 透明度 .42） */}
-      <div className="pointer-events-none fixed inset-0 z-0">
-        <div className="absolute -left-[120px] -top-[140px] h-[480px] w-[480px] rounded-full bg-brand-sky opacity-[0.42] blur-[100px]" />
-        <div className="absolute -bottom-[180px] -right-[140px] h-[540px] w-[540px] rounded-full bg-brand-gold opacity-[0.42] blur-[100px]" />
+    <div className="ui-login-page">
+      {/* 整页动态背景 + 光斑：左上浅蓝、右下淡金，遮罩保证登录卡与文案可读 */}
+      <div className="ui-login-bg" aria-hidden="true">
+        <video
+          className="ui-login-bg-video"
+          src="/Login_Video.mp4"
+          poster="/login-mental-health.svg"
+          autoPlay
+          muted
+          loop
+          playsInline
+          preload="auto"
+        />
+        <span className="ui-login-bg-mask" />
+        <span className="ui-login-glow ui-login-glow-sky" />
+        <span className="ui-login-glow ui-login-glow-gold" />
       </div>
 
-      <main className="relative z-10 w-full px-6 pb-10 pt-5">
-        <div className="aic-login-brand">
-          <h1>
-            心晴<span>·</span>AI 心理空间
-          </h1>
-          <p>看见每一种情绪，陪伴每一段成长</p>
-        </div>
+      <main className="ui-login-layout">
+        <section className="ui-login-panel">
+          <div className="ui-login-brand">
+            <h1>
+              心晴<span>·</span>AI 心理空间
+            </h1>
+            <p>看见每一种情绪，陪伴每一段成长</p>
+          </div>
 
-        <section className="aic-login-card">
-          <div className="aic-auth-tabs">
+          <section className="ui-login-card">
+          <div className="ui-auth-tabs">
             <button
               type="button"
               className={mode === 'login' ? 'active' : ''}
@@ -272,7 +284,7 @@ function AuthPageInner() {
             </button>
           </div>
 
-          <div className="aic-role-pick">
+          <div className="ui-role-pick">
             <button
               type="button"
               className={role === 'student' ? 'checked' : ''}
@@ -292,7 +304,7 @@ function AuthPageInner() {
           <form onSubmit={handleSubmit} autoComplete="off">
             {isRegister ? (
               <>
-                <div className="aic-field">
+                <div className="ui-field">
                   <label>{role === 'student' ? '学号' : '工号'}</label>
                   <input
                     value={userNo}
@@ -300,7 +312,7 @@ function AuthPageInner() {
                     onChange={(event) => setUserNo(event.target.value)}
                   />
                 </div>
-                <div className="aic-field">
+                <div className="ui-field">
                   <label>姓名</label>
                   <input
                     value={name}
@@ -308,7 +320,7 @@ function AuthPageInner() {
                     onChange={(event) => setName(event.target.value)}
                   />
                 </div>
-                <div className="aic-field">
+                <div className="ui-field">
                   <label>手机号</label>
                   <input
                     value={phone}
@@ -319,16 +331,16 @@ function AuthPageInner() {
                     onChange={(event) => setPhone(event.target.value)}
                   />
                   {phoneError ? (
-                    <p className="aic-class-hint" style={{ color: '#d9534f' }}>{phoneError}</p>
+                    <p className="ui-class-hint" style={{ color: '#d9534f' }}>{phoneError}</p>
                   ) : null}
                 </div>
-                <div className="aic-field">
+                <div className="ui-field">
                   <label>班级</label>
                   {isTeacherRegister ? (
                     <>
-                      <div className="aic-class-wrap">
+                      <div className="ui-class-wrap">
                         {classRows.map((row, index) => (
-                          <div key={index} className={index === 0 ? '' : 'aic-class-row'}>
+                          <div key={index} className={index === 0 ? '' : 'ui-class-row'}>
                             {index === 0 ? (
                               <input
                                 value={row}
@@ -340,7 +352,7 @@ function AuthPageInner() {
                                 }
                               />
                             ) : (
-                              <div className="aic-class-row">
+                              <div className="ui-class-row">
                                 <input
                                   value={row}
                                   placeholder="请输入另一个班级"
@@ -352,7 +364,7 @@ function AuthPageInner() {
                                 />
                                 <button
                                   type="button"
-                                  className="aic-class-remove"
+                                  className="ui-class-remove"
                                   title="删除"
                                   onClick={() =>
                                     setClassRows((rows) => rows.filter((_, i) => i !== index))
@@ -367,12 +379,12 @@ function AuthPageInner() {
                       </div>
                       <button
                         type="button"
-                        className="aic-class-add-btn"
+                        className="ui-class-add-btn"
                         onClick={() => setClassRows((rows) => [...rows, ''])}
                       >
                         ＋ 新增班级
                       </button>
-                      <p className="aic-class-hint">班级名不能包含逗号、顿号等分隔符</p>
+                      <p className="ui-class-hint">班级名不能包含逗号、顿号等分隔符</p>
                     </>
                   ) : (
                     <input
@@ -384,7 +396,7 @@ function AuthPageInner() {
                 </div>
               </>
             ) : (
-              <div className="aic-field">
+              <div className="ui-field">
                 <label>手机号 / 登录账号</label>
                 <input
                   value={loginId}
@@ -427,14 +439,14 @@ function AuthPageInner() {
               />
             )}
 
-            <div className="aic-auth-error">{error}</div>
+            <div className="ui-auth-error">{error}</div>
 
-            <button type="submit" className="aic-auth-submit" disabled={submitting || isRegisterInvalid}>
+            <button type="submit" className="ui-auth-submit" disabled={submitting || isRegisterInvalid}>
               {isRegister ? '注 册' : '登 录'}
             </button>
           </form>
 
-          <p className="aic-auth-hint">
+          <p className="ui-auth-hint">
             {isRegister ? '已有账号？' : '还没有账号？'}
             <button type="button" onClick={() => switchMode(isRegister ? 'login' : 'register')}>
               {isRegister ? '返回登录' : '立即注册'}
@@ -442,9 +454,10 @@ function AuthPageInner() {
           </p>
         </section>
 
-        <footer className="aic-login-footer">
-          ⚠️ 本平台 AI 分析仅供参考，不能替代专业心理诊断与治疗。
-        </footer>
+          <footer className="ui-login-footer">
+            ⚠️ 本平台 AI 分析仅供参考，不能替代专业心理诊断与治疗。
+          </footer>
+        </section>
       </main>
     </div>
   );

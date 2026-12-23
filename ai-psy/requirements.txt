@@ -7,6 +7,13 @@ pgvector>=0.2.5
 requests>=2.31
 python-dotenv>=1.0
 
+# MCP 协议层（server/mcp_server.py 对外暴露知识库工具，stdio 传输）
+# 代码使用 2.x API（mcp.server.mcpserver.MCPServer），勿降到 1.x
+mcp>=2.0,<3
+
+# 便携版 HTTPS 代理自签名证书生成（run/make_cert.py）
+cryptography>=41
+
 # 算法层：随机森林（规则蒸馏）文本因子分级 / 视频主导情绪分类（rf/ 子包）
 scikit-learn==1.5.2
 joblib>=1.3

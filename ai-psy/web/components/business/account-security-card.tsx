@@ -45,6 +45,45 @@ export function AccountSecurityCard() {
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
+  // 修改密码弹窗：原密码 + 新密码 + 确认新密码
+  const [passwordDialogOpen, setPasswordDialogOpen] = useState(false);
+  const [oldPassword, setOldPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmNewPassword, setConfirmNewPassword] = useState('');
+  const [changingPassword, setChangingPassword] = useState(false);
+
+  const openPasswordDialog = () => {
+    setOldPassword('');
+    setNewPassword('');
+    setConfirmNewPassword('');
+    setPasswordDialogOpen(true);
+  };
+
+  const handleChangePassword = async () => {
+    if (newPassword !== confirmNewPassword) {
+      toast({ title: '两次输入的新密码不一致', variant: 'destructive' });
+      return;
+    }
+    setChangingPassword(true);
+    try {
+      await postJson('/api/auth/password/change', {
+        old_password: oldPassword,
+        new_password: newPassword,
+        confirm_password: confirmNewPassword,
+      });
+      toast({ title: '密码修改成功', description: '下次登录请使用新密码' });
+      setPasswordDialogOpen(false);
+    } catch (caught) {
+      toast({
+        title: '密码修改失败',
+        description: caught instanceof ApiError ? caught.message : '网络异常，请稍后重试',
+        variant: 'destructive',
+      });
+    } finally {
+      setChangingPassword(false);
+    }
+  };
+
   const handleOpen = async () => {
     setAcknowledged(false);
     setConfirmInput('');
@@ -113,10 +152,68 @@ export function AccountSecurityCard() {
           </AlertDescription>
         </Alert>
 
-        <Button variant="destructive" onClick={() => void handleOpen()}>
-          <ShieldOff className="h-4 w-4" />
-          注销账号
-        </Button>
+        <div className="flex flex-wrap gap-3">
+          <Button variant="outline" onClick={openPasswordDialog}>
+            修改密码
+          </Button>
+          <Button variant="destructive" onClick={() => void handleOpen()}>
+            <ShieldOff className="h-4 w-4" />
+            注销账号
+          </Button>
+        </div>
+
+        <Dialog
+          open={passwordDialogOpen}
+          onOpenChange={(open) => !open && !changingPassword && setPasswordDialogOpen(false)}
+        >
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>修改登录密码</DialogTitle>
+              <DialogDescription>
+                密码需为 6-20 位，支持数字、大小写字母和常用特殊符号，不能包含连续 6 位以上相同字符。
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-3">
+              <Input
+                type="password"
+                value={oldPassword}
+                onChange={(event) => setOldPassword(event.target.value)}
+                placeholder="原密码"
+                autoComplete="current-password"
+              />
+              <Input
+                type="password"
+                value={newPassword}
+                onChange={(event) => setNewPassword(event.target.value)}
+                placeholder="新密码"
+                autoComplete="new-password"
+              />
+              <Input
+                type="password"
+                value={confirmNewPassword}
+                onChange={(event) => setConfirmNewPassword(event.target.value)}
+                placeholder="再次输入新密码"
+                autoComplete="new-password"
+              />
+            </div>
+            <DialogFooter>
+              <Button
+                variant="outline"
+                disabled={changingPassword}
+                onClick={() => setPasswordDialogOpen(false)}
+              >
+                取消
+              </Button>
+              <Button
+                disabled={!oldPassword || !newPassword || !confirmNewPassword || changingPassword}
+                onClick={() => void handleChangePassword()}
+              >
+                {changingPassword ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+                确认修改
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </CardContent>
 
       {/* 阻断提示：逐条列出原因与处理路径 */}

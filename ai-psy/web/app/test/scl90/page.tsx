@@ -9,6 +9,7 @@ import { useQuery } from '@tanstack/react-query';
 import { AppShell } from '@/components/business/app-shell';
 import { AuthGuard } from '@/components/business/auth-guard';
 import { EmptyState } from '@/components/business/empty-state';
+import { PicIcon } from '@/components/business/pic-icon';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { buttonVariants } from '@/components/ui/button';
 import { useConfig } from '@/hooks/use-config';
@@ -37,6 +38,10 @@ const TOAST_DURATION_MS = 3200;
 const AUTO_ADVANCE_DELAY_MS = 220;
 // 报告页读取的 sessionStorage 键（与 /test/report 保持一致）
 const REPORT_STORAGE_KEY = 'scl90_report';
+
+// 标准模式：场景题库为标准 90 题，全部展示（一页一题），逐题作答后统一计分。
+// 兜底默认分值：1 分（"没有"），用于补全个别缺失题目，不会触发任何危机题阈值
+const FALLBACK_DEFAULT_SCORE = 1;
 
 // 场景 emoji 装饰映射（与旧版 test.js SCENE_EMOJI 一致）。
 const SCENE_EMOJI: Record<string, string> = {
@@ -107,7 +112,7 @@ function Scl90Content() {
     return () => window.clearTimeout(timer);
   }, [toastText]);
 
-  // 标准 90 题全部作答，不再做题目截断与默认分值补全
+  // 标准 90 题全部展示，逐题作答
   const visibleQuestions = scene;
   const total = visibleQuestions.length;
   const currentQuestion: Scl90Question | undefined = visibleQuestions[
@@ -131,6 +136,15 @@ function Scl90Content() {
       advanceTimerRef.current = null;
       setStepIndex((current) => Math.min(current + 1, Math.max(0, total - 1)));
     }, AUTO_ADVANCE_DELAY_MS);
+  };
+
+  /** 兜底补全缺失题目，得到与标准 90 题一致的回答集合。 */
+  const buildFullAnswers = (): Scl90Answers => {
+    const full: Scl90Answers = {};
+    scene.forEach((question) => {
+      full[question.id] = answers[question.id] ?? FALLBACK_DEFAULT_SCORE;
+    });
+    return full;
   };
 
   const handleNextStep = () => {
@@ -165,15 +179,16 @@ function Scl90Content() {
       return;
     }
     setSubmitting(true);
-    // 90 题全部作答后才允许走到这里，直接以真实作答计分
-    const result = scoreScl90(answers);
+    // 缺失题目兜底补全后再计分，报告产出与标准 90 题流程一致
+    const fullAnswers = buildFullAnswers();
+    const result = scoreScl90(fullAnswers);
 
     try {
       // 异步模式：接口只负责建档并立即返回 processing，报告由后台任务生成
       const response = await postJson<TestSubmitResponse>('/api/test/submit', {
         scenario,
         result,
-        answers,
+        answers: fullAnswers,
       });
       const reportId = response.report_id ?? '';
 
@@ -201,7 +216,7 @@ function Scl90Content() {
           scenario,
           scene_name: sceneName,
           result: stored.scores,
-          answers,
+          answers: fullAnswers,
         });
       }
       router.push(reportId ? `/test/report?pending=${encodeURIComponent(reportId)}` : '/test/report');
@@ -217,34 +232,37 @@ function Scl90Content() {
   if (!scenario) {
     return (
       <AppShell role="student" pageClassName={TEST_PAGE_CLASS}>
-        <h1 className="aic-page-title">📋 SCL-90 场景化心理测评</h1>
-        <p className="aic-page-sub">
+        <h1 className="ui-page-title">
+          <PicIcon name="nav_scl90" className="ui-title-icon" color="#1296db" size={28} />
+          SCL-90 场景化心理测评
+        </h1>
+        <p className="ui-page-sub">
           最近一周感受 · 一页一题
           <br />
           请选择最贴近你的身份场景：
         </p>
-        <div className="aic-pick-list">
+        <div className="ui-pick-list">
           {scenarios.map((sceneItem) => (
             <button
               key={sceneItem.key}
               type="button"
-              className="aic-pick-card"
+              className="ui-pick-card"
               onClick={() => {
                 setPickedScenario(sceneItem.key);
                 router.replace(`/test/scl90?scenario=${sceneItem.key}`);
               }}
             >
-              <div className="aic-pick-emoji">{SCENE_EMOJI[sceneItem.key] ?? '🙂'}</div>
+              <div className="ui-pick-emoji">{SCENE_EMOJI[sceneItem.key] ?? '🙂'}</div>
               <div>
                 <h3>{sceneItem.name}</h3>
                 <p>{sceneItem.desc}</p>
               </div>
-              <div className="aic-pick-arrow">→</div>
+              <div className="ui-pick-arrow">→</div>
             </button>
           ))}
         </div>
         {configQuery.isError ? (
-          <p className="aic-page-sub" style={{ margin: '16px 0 0' }}>
+          <p className="ui-page-sub" style={{ margin: '16px 0 0' }}>
             场景配置加载失败，已使用内置的三个场景，不影响作答。
           </p>
         ) : null}
@@ -271,51 +289,50 @@ function Scl90Content() {
   // 第二步（对齐旧版 test.html quizPanel）：一页一题 + 顶部进度条 + 五级选项。
   return (
     <AppShell role="student" pageClassName={TEST_PAGE_CLASS}>
-      <div className="aic-quiz-head">
-        <span className="aic-quiz-scene">{sceneName}场景</span>
-        <span className="aic-quiz-prog">
+      <div className="ui-quiz-head">
+        <span className="ui-quiz-scene">{sceneName}场景</span>
+        <span className="ui-quiz-prog">
           第 {total ? stepIndex + 1 : 0}/{total} 题 · 已答 {answeredCount}/{total} 题
         </span>
       </div>
-      <div className="aic-prog-track">
+      <div className="ui-prog-track">
         <div
-          className="aic-prog-fill"
+          className="ui-prog-fill"
           style={{ width: `${((stepIndex + 1) / (total || 1)) * 100}%` }}
         />
       </div>
 
       {!currentQuestion ? (
-        <div className="aic-q-card">
-          <div className="aic-q-text">题目加载中…</div>
+        <div className="ui-q-card">
+          <div className="ui-q-text">题目加载中…</div>
         </div>
       ) : (
-        <div className="aic-q-card">
-          <div className="aic-q-factor">测评维度：{currentQuestion.factor || '其他'}</div>
-          <div className="aic-q-text">{currentQuestion.question}</div>
-          <div className="aic-opt-list">
+        <div className="ui-q-card">
+          <div className="ui-q-factor">测评维度：{currentQuestion.factor || '其他'}</div>
+          <div className="ui-q-text">{currentQuestion.question}</div>
+          <div className="ui-opt-list">
             {LIKERT_OPTIONS.map((option) => (
               <button
                 key={option.value}
                 type="button"
                 className={
                   answers[currentQuestion.id] === option.value
-                    ? 'aic-opt-btn selected'
-                    : 'aic-opt-btn'
+                    ? 'ui-opt-btn selected'
+                    : 'ui-opt-btn'
                 }
                 onClick={() => handleAnswer(currentQuestion.id, option.value)}
               >
                 {option.label}
-                <small>{option.value} 分</small>
               </button>
             ))}
           </div>
         </div>
       )}
 
-      <div className="aic-q-nav">
+      <div className="ui-q-nav">
         <button
           type="button"
-          className="aic-btn aic-btn-prev"
+          className="ui-btn ui-btn-prev"
           disabled={stepIndex === 0 || total === 0}
           onClick={handlePrevStep}
         >
@@ -324,7 +341,7 @@ function Scl90Content() {
         {isLastStep ? (
           <button
             type="button"
-            className="aic-btn aic-btn-submit"
+            className="ui-btn ui-btn-submit"
             disabled={submitting || total === 0}
             onClick={() => void handleSubmit()}
           >
@@ -334,7 +351,7 @@ function Scl90Content() {
         ) : (
           <button
             type="button"
-            className="aic-btn aic-btn-submit"
+            className="ui-btn ui-btn-submit"
             disabled={total === 0}
             onClick={handleNextStep}
           >
@@ -344,7 +361,7 @@ function Scl90Content() {
       </div>
 
       {total > 0 && !stepAllAnswered ? (
-        <p className="aic-page-sub" style={{ margin: '10px 0 0' }}>
+        <p className="ui-page-sub" style={{ margin: '10px 0 0' }}>
           请选择本页选项后继续作答。
         </p>
       ) : null}
@@ -359,20 +376,20 @@ function Scl90Content() {
       ) : null}
 
       {bankQuery.isError ? (
-        <p className="aic-page-sub" style={{ margin: '16px 0 0' }}>
+        <p className="ui-page-sub" style={{ margin: '16px 0 0' }}>
           场景题库加载失败，已使用标准 90 题继续作答。
         </p>
       ) : null}
 
       {/* 提交中遮罩：异步模式只在提交请求期间展示，生成进度由报告页轮询 */}
       {submitting ? (
-        <div className="aic-loading-mask">
-          <div className="aic-spinner" />
+        <div className="ui-loading-mask">
+          <div className="ui-spinner" />
           <p>正在提交测评，请稍候…</p>
         </div>
       ) : null}
 
-      {toastText ? <div className="aic-toast">{toastText}</div> : null}
+      {toastText ? <div className="ui-toast">{toastText}</div> : null}
     </AppShell>
   );
 }
@@ -382,7 +399,7 @@ export default function Scl90Page() {
     <Suspense
       fallback={
         <div className="flex min-h-screen items-center justify-center text-sm text-muted-foreground">
-          <div className="aic-spinner" />
+          <div className="ui-spinner" />
         </div>
       }
     >

@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- 心晴品牌 Logo 最终版（由 最终版.png 手工矢量化复刻）：
+       圆角徽章渐变底 + 半透明玻璃盾牌 + 暖金心形 + 双星点缀 + 白云 + 浅蓝心电线 -->
+  <defs>
+    <linearGradient id="badgeBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#A6DDEC"/>
+      <stop offset="1" stop-color="#A3DCC0"/>
+    </linearGradient>
+    <linearGradient id="heartFill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFD681"/>
+      <stop offset="1" stop-color="#FFC25C"/>
+    </linearGradient>
+    <linearGradient id="shieldFill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0.28"/>
+    </linearGradient>
+  </defs>
+
+  <!-- 徽章底：大圆角方形 -->
+  <rect x="30" y="30" width="452" height="452" rx="102" fill="url(#badgeBg)"/>
+
+  <!-- 盾牌主体（半透明玻璃质感） -->
+  <path fill="url(#shieldFill)" stroke="#FFFFFF" stroke-opacity="0.75" stroke-width="13" stroke-linejoin="round"
+        d="M256 78
+           C 300 98, 352 118, 390 127
+           C 398 129, 402 135, 402 143
+           C 402 212, 393 270, 361 318
+           C 331 362, 292 390, 258 404
+           C 256 405, 254 405, 252 404
+           C 218 390, 179 362, 149 318
+           C 117 270, 108 212, 108 143
+           C 108 135, 112 129, 120 127
+           C 158 118, 212 98, 256 78 Z"/>
+
+  <!-- 暖金心形 -->
+  <path fill="url(#heartFill)"
+        d="M256 306
+           C 196 254, 150 214, 150 172
+           C 150 144, 172 126, 200 126
+           C 224 126, 242 140, 256 160
+           C 270 140, 288 126, 312 126
+           C 340 126, 362 144, 362 172
+           C 362 214, 316 254, 256 306 Z"/>
+
+  <!-- 双星点缀（四角星光） -->
+  <path fill="#FDCC75" transform="translate(140 152) scale(0.72)"
+        d="M0 -20 Q 3.5 -3.5, 20 0 Q 3.5 3.5, 0 20 Q -3.5 3.5, -20 0 Q -3.5 -3.5, 0 -20 Z"/>
+  <path fill="#FDCC75" transform="translate(352 268) scale(1)"
+        d="M0 -20 Q 3.5 -3.5, 20 0 Q 3.5 3.5, 0 20 Q -3.5 3.5, -20 0 Q -3.5 -3.5, 0 -20 Z"/>
+
+  <!-- 白云 -->
+  <g fill="#FFFFFF">
+    <circle cx="254" cy="316" r="64"/>
+    <circle cx="176" cy="346" r="56"/>
+    <circle cx="336" cy="348" r="50"/>
+    <rect x="116" y="352" width="288" height="58" rx="29"/>
+    <path d="M372 328 C 388 318, 402 320, 406 330 C 398 337, 386 341, 374 343 Z"/>
+  </g>
+
+  <!-- 心电监测波形 -->
+  <path fill="none" stroke="#A0DADC" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"
+        d="M182 358 L226 358 L246 326 L272 386 L294 350 L304 358 L342 358"/>
+</svg>

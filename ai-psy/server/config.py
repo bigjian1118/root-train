@@ -54,7 +54,11 @@ class Config:
     SECRET_KEY = _load_secret_key()
     MAX_CONTENT_LENGTH = 50 * 1024 * 1024
     JSON_AS_ASCII = False
+    # 会话 Cookie 安全属性：禁止脚本读取；跨站携带策略 Lax；
+    # Secure 默认关闭以兼容本地 http://localhost 登录，部署 HTTPS 时设 SESSION_COOKIE_SECURE=1
+    SESSION_COOKIE_HTTPONLY = True
     SESSION_COOKIE_SAMESITE = "Lax"
+    SESSION_COOKIE_SECURE = os.environ.get("SESSION_COOKIE_SECURE", "0") == "1"
 
     # ---------- 数据库（PostgreSQL + pgvector） ----------
     # psycopg3 驱动；默认连本机 PostgreSQL，远程库改 DATABASE_URL 即可
@@ -71,15 +75,13 @@ class Config:
     VLLM_BASE_URL = os.environ.get("VLLM_BASE_URL", "http://127.0.0.1:8000/v1")
     VLLM_API_KEY = os.environ.get("VLLM_API_KEY", "EMPTY")
     LLM_MODEL = os.environ.get("LLM_MODEL", "Qwen2.5-7B-Instruct")
-    # 领域微调 LoRA 适配器名（vLLM --lora-modules 注册名），空串表示不启用
-    LLM_LORA_NAME = os.environ.get("LLM_LORA_NAME", "psych-chat")
     LLM_TEMPERATURE = float(os.environ.get("LLM_TEMPERATURE", "0.5"))
     LLM_MAX_TOKENS = int(os.environ.get("LLM_MAX_TOKENS", "2048"))
     LLM_TIMEOUT = int(os.environ.get("LLM_TIMEOUT", "120"))
 
-    # ---------- 无卡模式（无卡开机：GPU 模型服务不可用） ----------
+    # ---------- 无卡模式（AutoDL 无卡开机：GPU 模型服务不可用） ----------
     # AI_ENABLED=0 时禁用全部大模型/嵌入生成功能，其余业务功能照常可用；
-    # start_all.sh 的无卡探测会自动注入该变量，也可手动覆盖。
+    # 通过环境变量 AI_ENABLED 手动设置（默认 1 放行）。
     AI_ENABLED = os.environ.get("AI_ENABLED", "1") == "1"
     AI_DISABLED_MESSAGE = os.environ.get(
         "AI_DISABLED_MESSAGE", "当前为无卡模式，AI 功能不可用"
@@ -114,6 +116,26 @@ class Config:
     UPLOAD_DIR = os.environ.get("UPLOAD_DIR", "/data/uploads")
     UPLOAD_EXTENSIONS = (".webm", ".mp4", ".mov")
 
+    # ---------- ASR 语音识别（火山引擎豆包语音-录音文件识别标准版） ----------
+    # 新版控制台只填 VOLC_ASR_API_KEY（x-api-key）；旧版控制台填 APP_KEY + ACCESS_KEY。
+    VOLC_ASR_API_KEY = os.environ.get("VOLC_ASR_API_KEY", "")
+    VOLC_ASR_APP_KEY = os.environ.get("VOLC_ASR_APP_KEY", "")
+    VOLC_ASR_ACCESS_KEY = os.environ.get("VOLC_ASR_ACCESS_KEY", "")
+    ASR_SUBMIT_URL = os.environ.get(
+        "ASR_SUBMIT_URL",
+        "https://openspeech.bytedance.com/api/v3/auc/bigmodel/submit",
+    )
+    ASR_QUERY_URL = os.environ.get(
+        "ASR_QUERY_URL",
+        "https://openspeech.bytedance.com/api/v3/auc/bigmodel/query",
+    )
+    ASR_RESOURCE_ID = os.environ.get("ASR_RESOURCE_ID", "volc.seedasr.auc")
+    ASR_TIMEOUT_SECONDS = int(os.environ.get("ASR_TIMEOUT_SECONDS", "30"))
+    ASR_POLL_INTERVAL_SECONDS = float(os.environ.get("ASR_POLL_INTERVAL_SECONDS", "1"))
+    ASR_POLL_TIMEOUT_SECONDS = int(os.environ.get("ASR_POLL_TIMEOUT_SECONDS", "30"))
+    ASR_MAX_BYTES = int(os.environ.get("ASR_MAX_BYTES", str(5 * 1024 * 1024)))
+    ASR_MAX_DURATION_SECONDS = int(os.environ.get("ASR_MAX_DURATION_SECONDS", "60"))
+
     # ---------- RAG ----------
     RAG_TOP_K = int(os.environ.get("RAG_TOP_K", "3"))
     RAG_CHUNK_SIZE = int(os.environ.get("RAG_CHUNK_SIZE", "400"))
@@ -123,6 +145,10 @@ class Config:
 
     # ---------- Agent ----------
     AGENT_MAX_TOOL_ROUNDS = int(os.environ.get("AGENT_MAX_TOOL_ROUNDS", "4"))
+
+    # ---------- MCP ----------
+    # 可选访问令牌：配置后 MCP 报告工具额外校验 access_token；为空保持原学号+手机号校验
+    MCP_ACCESS_TOKEN = os.environ.get("MCP_ACCESS_TOKEN", "")
 
     # ---------- 跨域（前端与后端分端口时） ----------
     CORS_ORIGINS = os.environ.get(

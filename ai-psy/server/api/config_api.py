@@ -4,6 +4,7 @@ from flask import Blueprint, jsonify
 
 from ..config import Config
 from ..prompt import SCENARIOS
+from ..services import asr_service
 
 bp = Blueprint("config_api", __name__)
 
@@ -20,4 +21,5 @@ def api_config():
         "scenarios": scenarios,
         "mock": Config.LLM_PROVIDER == "mock",
         "ai_enabled": Config.AI_ENABLED,
+        "asr_enabled": asr_service.is_configured(),
     })

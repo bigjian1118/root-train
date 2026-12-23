@@ -8,6 +8,7 @@ import { useQuery } from '@tanstack/react-query';
 import { AppShell } from '@/components/business/app-shell';
 import { AuthGuard } from '@/components/business/auth-guard';
 import { LoadingSkeleton } from '@/components/business/loading-skeleton';
+import { PicIcon } from '@/components/business/pic-icon';
 import { StatCard } from '@/components/business/stat-card';
 import { getJson } from '@/lib/api';
 import type { Conversation, ConversationsResponse } from '@/lib/types';
@@ -48,28 +49,31 @@ function ConversationsContent() {
   return (
     <AppShell bare>
       {/* 旧版 .page 全屏容器 + .topbar（左 head-nav、右「＋ 选择老师倾诉」）1:1 复刻 */}
-      <div className="aic-msgs-page min-h-screen px-[24px] pb-[60px] pt-[20px]">
-        <div className="aic-msgs-topbar">
-          <span className="aic-msgs-headnav">
-            <button type="button" className="aic-msgs-back" onClick={() => router.back()}>
+      <div className="ui-msgs-page min-h-screen px-[24px] pb-[60px] pt-[20px]">
+        <div className="ui-msgs-topbar">
+          <span className="ui-msgs-headnav">
+            <button type="button" className="ui-msgs-back" onClick={() => router.back()}>
               ← 返回上一页
             </button>
-            <Link href="/" className="aic-msgs-back-link">
+            <Link href="/" className="ui-msgs-back-link">
               返回首页
             </Link>
           </span>
-          <Link href="/msg/choose" className="aic-msgs-btn-new">
+          <Link href="/msg/choose" className="ui-msgs-btn-new">
             ＋ 选择老师倾诉
           </Link>
         </div>
-        <h1 className="aic-msgs-h1">💬 我的倾诉</h1>
-        <p className="aic-msgs-sub">与心理老师的一对一私密留言，仅你与老师可见，永久保存。</p>
+        <h1 className="ui-msgs-h1">
+          <PicIcon name="nav_msg" className="ui-title-icon" color="#e07fcf" size={26} />
+          我的倾诉
+        </h1>
+        <p className="ui-msgs-sub">与心理老师的一对一私密留言，仅你与老师可见，永久保存。</p>
 
         {/* 新版新增能力保留：未读/会话统计卡 + 手动刷新 */}
         <div className="mb-4 flex justify-end">
           <button
             type="button"
-            className="aic-msgs-back"
+            className="ui-msgs-back"
             onClick={() => {
               void listQuery.refetch();
               void unreadQuery.refetch();
@@ -95,13 +99,13 @@ function ConversationsContent() {
           />
         </div>
 
-        <div className="aic-msgs-conv-list">
+        <div className="ui-msgs-conv-list">
           {listQuery.isLoading ? <LoadingSkeleton rows={2} /> : null}
           {listQuery.isError ? (
-            <p className="aic-msgs-empty-tip">加载失败，请检查网络。</p>
+            <p className="ui-msgs-empty-tip">加载失败，请检查网络。</p>
           ) : null}
           {!listQuery.isLoading && !listQuery.isError && conversations.length === 0 ? (
-            <p className="aic-msgs-empty-tip">还没有倾诉会话，点击「选择老师倾诉」开始吧。</p>
+            <p className="ui-msgs-empty-tip">还没有倾诉会话，点击「选择老师倾诉」开始吧。</p>
           ) : null}
           {conversations.map((conversation) => {
             const unread = unreadOf(conversation);
@@ -109,24 +113,24 @@ function ConversationsContent() {
               <Link
                 key={conversation.id}
                 href={`/msg/chat?conversationId=${encodeURIComponent(conversation.id)}`}
-                className="aic-msgs-conv-item"
+                className="ui-msgs-conv-item"
               >
-                <span className="aic-msgs-conv-avatar">🧑‍🏫</span>
-                <div className="aic-msgs-conv-main">
-                  <div className="aic-msgs-conv-row">
-                    <span className="aic-msgs-conv-name">
+                <span className="ui-msgs-conv-avatar">🧑‍🏫</span>
+                <div className="ui-msgs-conv-main">
+                  <div className="ui-msgs-conv-row">
+                    <span className="ui-msgs-conv-name">
                       {conversation.teacher_name ?? '心理老师'}
                     </span>
-                    <span className="aic-msgs-conv-time">
+                    <span className="ui-msgs-conv-time">
                       {formatTimestamp(conversation.last_time)}
                     </span>
                   </div>
-                  <div className="aic-msgs-conv-preview">
+                  <div className="ui-msgs-conv-preview">
                     {conversation.last_message || '开始一段倾诉吧'}
                   </div>
                 </div>
                 {unread > 0 ? (
-                  <span className="aic-msgs-unread-badge">
+                  <span className="ui-msgs-unread-badge">
                     {unread > 99 ? '99+' : unread}
                   </span>
                 ) : null}

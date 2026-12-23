@@ -150,7 +150,7 @@ export function AuthBadge() {
   return (
     <div
       ref={badgeRef}
-      className={`aic-float-badge${isDragging ? ' auth-dragging' : ''}`}
+      className={`ui-float-badge${isDragging ? ' auth-dragging' : ''}`}
       style={position ? { left: position.left, top: position.top, right: 'auto' } : undefined}
       onMouseDown={handleMouseDown}
     >

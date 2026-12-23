@@ -8,10 +8,14 @@ import { useMemo, useState } from 'react';
 
 import { AppShell } from '@/components/business/app-shell';
 import { AuthGuard } from '@/components/business/auth-guard';
+import { PicIcon } from '@/components/business/pic-icon';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/toast';
 import { ApiError, apiFetch, del, getJson, postJson } from '@/lib/api';
+import {
+  ARTICLE_CATEGORIES, DEFAULT_ARTICLE_CATEGORY, FALLBACK_ARTICLE_CATEGORY,
+} from '@/lib/article-categories';
 import type { Article } from '@/lib/types';
 import { formatTimestamp } from '@/lib/utils';
 
@@ -25,12 +29,19 @@ interface ArticleListData {
 
 interface ArticleFormState {
   title: string;
+  category: string;
   source: string;
   summary: string;
   content: string;
 }
 
-const EMPTY_FORM: ArticleFormState = { title: '', source: '', summary: '', content: '' };
+const EMPTY_FORM: ArticleFormState = {
+  title: '',
+  category: DEFAULT_ARTICLE_CATEGORY,
+  source: '',
+  summary: '',
+  content: '',
+};
 
 function pickArray<T>(raw: unknown, key: string): T[] {
   if (Array.isArray(raw)) {
@@ -112,6 +123,7 @@ function ArticlesContent() {
     setEditingId(article.id);
     setForm({
       title: article.title,
+      category: article.category || DEFAULT_ARTICLE_CATEGORY,
       source: article.source ?? '',
       summary: article.summary ?? '',
       content: article.content ?? '',
@@ -128,10 +140,15 @@ function ArticlesContent() {
       toast({ title: '请填写文章正文', variant: 'destructive' });
       return;
     }
+    if (!form.category.trim()) {
+      toast({ title: '请选择或填写文章类别', variant: 'destructive' });
+      return;
+    }
     setSaving(true);
     try {
       const payload = {
         title: form.title.trim(),
+        category: form.category.trim(),
         source: form.source.trim(),
         summary: form.summary.trim(),
         content: form.content.trim(),
@@ -197,22 +214,25 @@ function ArticlesContent() {
       <div className="min-h-screen px-[24px] pb-[70px] pt-[20px]">
         {/* 顶部导航：旧版 back-link 文案为「返回个人中心」，指向 /profile */}
         <div className="mb-[14px] flex flex-wrap items-center gap-[10px]">
-          <button type="button" className="aic-back" onClick={() => router.back()}>
+          <button type="button" className="ui-back" onClick={() => router.back()}>
             ← 返回上一页
           </button>
-          <Link href="/profile" className="aic-back-link">
+          <Link href="/profile" className="ui-back-link">
             返回个人中心
           </Link>
         </div>
 
-        <div className="aic-ta-page-head">
+        <div className="ui-ta-page-head">
           <div>
-            <h1 className="aic-page-title">📰 心理科普文章管理</h1>
-            <p className="aic-ta-sub">
+            <h1 className="ui-page-title">
+              <PicIcon name="file_text" className="ui-title-icon" color="#f4ea2a" size={28} />
+              心理科普文章管理
+            </h1>
+            <p className="ui-ta-sub">
               新增 / 编辑 / 删除心理科普文章，保存后学生端首页与文章页刷新即自动同步。
             </p>
           </div>
-          <button type="button" className="aic-ta-btn aic-ta-btn-primary" onClick={openCreate}>
+          <button type="button" className="ui-ta-btn ui-ta-btn-primary" onClick={openCreate}>
             ＋ 新建文章
           </button>
         </div>
@@ -220,12 +240,12 @@ function ArticlesContent() {
         {/* 新版搜索（旧版无此控件），样式向旧版圆角输入框靠拢 */}
         <div className="mb-[18px] flex flex-wrap items-center gap-[12px]">
           <input
-            className="aic-ta-search"
+            className="ui-ta-search"
             value={keyword}
             onChange={(event) => setKeyword(event.target.value)}
             placeholder="搜索标题 / 来源（当前页）"
           />
-          <span className="aic-ta-page-info">
+          <span className="ui-ta-page-info">
             共 {total} 篇 · 当前页 {filteredArticles.length} 篇
           </span>
         </div>
@@ -243,34 +263,37 @@ function ArticlesContent() {
           </Alert>
         ) : null}
 
-        {articlesQuery.isLoading ? <div className="aic-ta-loading">加载中…</div> : null}
+        {articlesQuery.isLoading ? <div className="ui-ta-loading">加载中…</div> : null}
 
         {/* 文章列表（行式卡片） */}
-        <div className="aic-ta-list">
+        <div className="ui-ta-list">
           {filteredArticles.map((article) => {
             const seed = isSeedArticle(article);
             return (
-              <div key={article.id} className="aic-ta-row">
-                <div className="aic-ta-info">
-                  <div className="aic-ta-title-line">
-                    <span className="aic-ta-title">{article.title}</span>
+              <div key={article.id} className="ui-ta-row">
+                <div className="ui-ta-info">
+                  <div className="ui-ta-title-line">
+                    <span className="ui-ta-title">{article.title}</span>
+                    <span className="ui-ta-cat">
+                      {article.category || FALLBACK_ARTICLE_CATEGORY}
+                    </span>
                     {seed ? (
-                      <span className="aic-ta-tag builtin">系统内置</span>
+                      <span className="ui-ta-tag builtin">系统内置</span>
                     ) : (
-                      <span className="aic-ta-tag">教师发布</span>
+                      <span className="ui-ta-tag">教师发布</span>
                     )}
                   </div>
-                  <div className="aic-ta-meta">
+                  <div className="ui-ta-meta">
                     来源：{article.source || '系统默认权威来源'}
                     {article.author ? ` · 发布人：${article.author}` : ''}
                     {` · 发布于 ${formatTimestamp(article.created_at)}`}
                     {article.updated_at ? ` · 更新于 ${formatTimestamp(article.updated_at)}` : ''}
                   </div>
                 </div>
-                <div className="aic-ta-ops">
+                <div className="ui-ta-ops">
                   <button
                     type="button"
-                    className="aic-ta-btn aic-ta-btn-ghost"
+                    className="ui-ta-btn ui-ta-btn-ghost"
                     onClick={() => openEdit(article)}
                     disabled={seed}
                     title={seed ? '内置文章不可编辑' : undefined}
@@ -279,7 +302,7 @@ function ArticlesContent() {
                   </button>
                   <button
                     type="button"
-                    className="aic-ta-btn aic-ta-btn-danger-ghost"
+                    className="ui-ta-btn ui-ta-btn-danger-ghost"
                     onClick={() => setDeletingArticle(article)}
                     disabled={seed}
                     title={seed ? '内置文章不可删除' : undefined}
@@ -294,7 +317,7 @@ function ArticlesContent() {
 
         {/* 空状态 */}
         {!articlesQuery.isLoading && filteredArticles.length === 0 ? (
-          <div className="aic-ta-empty-tip">
+          <div className="ui-ta-empty-tip">
             {keyword
               ? '没有匹配的文章，请调整搜索关键词，或翻页查看其他内容。'
               : '暂无文章，点击右上角「新建文章」发布第一篇心理科普推文吧。'}
@@ -303,21 +326,21 @@ function ArticlesContent() {
 
         {/* 分页 */}
         {total > 0 ? (
-          <div className="aic-ta-pager">
+          <div className="ui-ta-pager">
             <button
               type="button"
-              className="aic-ta-page-btn"
+              className="ui-ta-page-btn"
               onClick={() => setPage((current) => Math.max(1, current - 1))}
               disabled={page <= 1}
             >
               ← 上一页
             </button>
-            <span className="aic-ta-page-info">
+            <span className="ui-ta-page-info">
               第 {page} / {totalPages} 页 · 共 {total} 篇文章
             </span>
             <button
               type="button"
-              className="aic-ta-page-btn"
+              className="ui-ta-page-btn"
               onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
               disabled={page >= totalPages}
             >
@@ -330,27 +353,27 @@ function ArticlesContent() {
       {/* 新建/编辑文章弹窗（旧版 modal-mask + modal-panel 结构） */}
       {editorOpen ? (
         <div
-          className="aic-ta-modal-mask"
+          className="ui-ta-modal-mask"
           onClick={(event) => {
             if (event.target === event.currentTarget) {
               setEditorOpen(false);
             }
           }}
         >
-          <div className="aic-ta-modal-panel">
-            <div className="aic-ta-modal-head">
+          <div className="ui-ta-modal-panel">
+            <div className="ui-ta-modal-head">
               <h3>{editingId ? '✏️ 编辑文章' : '＋ 新建文章'}</h3>
               <button
                 type="button"
-                className="aic-ta-modal-close"
+                className="ui-ta-modal-close"
                 onClick={() => setEditorOpen(false)}
               >
                 ✕
               </button>
             </div>
             <div>
-              <label className="aic-ta-field">
-                <span className="aic-ta-field-label">
+              <label className="ui-ta-field">
+                <span className="ui-ta-field-label">
                   文章标题 <em>*</em>
                 </span>
                 <input
@@ -362,8 +385,27 @@ function ArticlesContent() {
                   required
                 />
               </label>
-              <label className="aic-ta-field">
-                <span className="aic-ta-field-label">文章来源（选填）</span>
+              <label className="ui-ta-field">
+                <span className="ui-ta-field-label">
+                  文章类别 <em>*</em>
+                </span>
+                <input
+                  type="text"
+                  list="article-category-options"
+                  value={form.category}
+                  onChange={(event) => setForm({ ...form, category: event.target.value })}
+                  maxLength={20}
+                  placeholder="选择预设类别，或直接输入自定义类别"
+                  required
+                />
+                <datalist id="article-category-options">
+                  {ARTICLE_CATEGORIES.map((category) => (
+                    <option key={category} value={category} />
+                  ))}
+                </datalist>
+              </label>
+              <label className="ui-ta-field">
+                <span className="ui-ta-field-label">文章来源（选填）</span>
                 <input
                   type="text"
                   value={form.source}
@@ -372,8 +414,8 @@ function ArticlesContent() {
                   placeholder="如：校心理健康中心，留空则用系统默认来源"
                 />
               </label>
-              <label className="aic-ta-field">
-                <span className="aic-ta-field-label">文章简介（选填）</span>
+              <label className="ui-ta-field">
+                <span className="ui-ta-field-label">文章简介（选填）</span>
                 <textarea
                   rows={2}
                   value={form.summary}
@@ -382,12 +424,12 @@ function ArticlesContent() {
                   placeholder="一句话简介，展示在学生端列表页…"
                 />
               </label>
-              <label className="aic-ta-field">
-                <span className="aic-ta-field-label">
+              <label className="ui-ta-field">
+                <span className="ui-ta-field-label">
                   文章正文 <em>*</em>
                 </span>
                 <textarea
-                  className="aic-ta-content"
+                  className="ui-ta-content"
                   rows={10}
                   value={form.content}
                   onChange={(event) => setForm({ ...form, content: event.target.value })}
@@ -395,10 +437,10 @@ function ArticlesContent() {
                   required
                 />
               </label>
-              <div className="aic-ta-modal-foot">
+              <div className="ui-ta-modal-foot">
                 <button
                   type="button"
-                  className="aic-ta-btn aic-ta-btn-ghost"
+                  className="ui-ta-btn ui-ta-btn-ghost"
                   onClick={() => setEditorOpen(false)}
                   disabled={saving}
                 >
@@ -406,7 +448,7 @@ function ArticlesContent() {
                 </button>
                 <button
                   type="button"
-                  className="aic-ta-btn aic-ta-btn-primary"
+                  className="ui-ta-btn ui-ta-btn-primary"
                   onClick={() => void handleSave()}
                   disabled={saving}
                 >
@@ -421,31 +463,31 @@ function ArticlesContent() {
       {/* 删除二次确认弹窗 */}
       {deletingArticle ? (
         <div
-          className="aic-ta-modal-mask"
+          className="ui-ta-modal-mask"
           onClick={(event) => {
             if (event.target === event.currentTarget) {
               setDeletingArticle(null);
             }
           }}
         >
-          <div className="aic-ta-modal-panel modal-confirm">
-            <div className="aic-ta-modal-head">
+          <div className="ui-ta-modal-panel modal-confirm">
+            <div className="ui-ta-modal-head">
               <h3>⚠️ 删除确认</h3>
               <button
                 type="button"
-                className="aic-ta-modal-close"
+                className="ui-ta-modal-close"
                 onClick={() => setDeletingArticle(null)}
               >
                 ✕
               </button>
             </div>
-            <p className="aic-ta-confirm-text">
+            <p className="ui-ta-confirm-text">
               确定要删除文章《{deletingArticle.title}》吗？删除后学生端将不再展示，且不可恢复。
             </p>
-            <div className="aic-ta-modal-foot">
+            <div className="ui-ta-modal-foot">
               <button
                 type="button"
-                className="aic-ta-btn aic-ta-btn-ghost"
+                className="ui-ta-btn ui-ta-btn-ghost"
                 onClick={() => setDeletingArticle(null)}
                 disabled={deleting}
               >
@@ -453,7 +495,7 @@ function ArticlesContent() {
               </button>
               <button
                 type="button"
-                className="aic-ta-btn aic-ta-btn-danger"
+                className="ui-ta-btn ui-ta-btn-danger"
                 onClick={() => void handleDelete()}
                 disabled={deleting}
               >

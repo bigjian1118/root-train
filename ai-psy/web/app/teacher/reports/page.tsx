@@ -1,19 +1,33 @@
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
-import { AlertTriangle, RefreshCw } from 'lucide-react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { AlertTriangle, RefreshCw, Sparkles } from 'lucide-react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 import { AppShell } from '@/components/business/app-shell';
 import { AuthGuard } from '@/components/business/auth-guard';
+import { BackButton } from '@/components/business/back-button';
+import {
+  ClassBriefingDialog, ClassDashboard, UnmeasuredDialog,
+} from '@/components/business/class-dashboard';
+import { PicIcon } from '@/components/business/pic-icon';
 import { useScrollRestore } from '@/components/business/detail-page-shell';
-import { LoadingSkeleton } from '@/components/business/loading-skeleton';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { getJson } from '@/lib/api';
-import type { TeacherCompositeItem, TeacherCompositesResponse, TextReportSummary } from '@/lib/types';
-import { formatTimestamp } from '@/lib/utils';
+import { useToast } from '@/components/ui/toast';
+import { ApiError, getJson, postJson } from '@/lib/api';
+import {
+  RISK_WEIGHT, buildDashboardModel, riskLevel, scenarioName,
+} from '@/lib/teacher-dashboard';
+import type {
+  AppointmentsResponse, ClassBriefingResponse, ClassBriefingStats,
+  DashboardStatsResponse, RemindUnmeasuredResponse, TeacherCompositesResponse,
+  TextReportSummary, UnmeasuredResponse,
+} from '@/lib/types';
+
+import styles from './reports.module.css';
 
 const ALL_CLASSES = '';
 
@@ -29,31 +43,6 @@ const SECONDS_PER_DAY = 86400;
 
 // AI 综合报告生成中的状态轮询间隔
 const LIST_POLL_MS = 8000;
-
-// 因子固定展示顺序（与旧版 teacher_reports.js FACTOR_ORDER / 后端 FACTOR_EN_MAP 一致）。
-const FACTOR_ORDER = [
-  '躯体化', '强迫症状', '人际关系敏感', '抑郁', '焦虑',
-  '敌对', '恐怖', '偏执', '精神病性', '其他',
-];
-
-type RiskLevel = 'high' | 'watch' | 'normal';
-
-const RISK_WEIGHT: Record<RiskLevel, number> = { high: 2, watch: 1, normal: 0 };
-
-// 测评场景中文名映射：与旧版 teacher_reports.js scenarioName 一字不差。
-const SCENARIO_LABELS: Record<string, string> = {
-  primary_student: '小学生',
-  junior_student: '中学生',
-  college_student: '大学生',
-  teacher: '教师（旧版）',
-};
-
-function scenarioName(key?: string): string {
-  if (!key) {
-    return '—';
-  }
-  return SCENARIO_LABELS[key] || key;
-}
 
 /** 后端列表/详情存在数组与 {reports}/{classes} 两种形态，统一取数组。 */
 function pickArray<T>(raw: unknown, key: string): T[] {
@@ -73,21 +62,6 @@ function pickArray<T>(raw: unknown, key: string): T[] {
     }
   }
   return [];
-}
-
-function reportId(report: TextReportSummary): string {
-  return report.id ?? report.report_id ?? '';
-}
-
-function riskLevel(report: TextReportSummary): RiskLevel {
-  // 与旧教师端口径一致：危机信号或总分 > 300 为高危，> 200 需关注。
-  if (report.crisis || (report.total_score != null && report.total_score > 300)) {
-    return 'high';
-  }
-  if (report.total_score != null && report.total_score > 200) {
-    return 'watch';
-  }
-  return 'normal';
 }
 
 /** 每位学生只保留最新一条报告，用于列表展示与统计。 */
@@ -119,6 +93,14 @@ function filterByDays(list: TextReportSummary[], days: string): TextReportSummar
   return list.filter((report) => (report.created_at ?? 0) >= since);
 }
 
+/** 本地日期键（YYYY-MM-DD），与预约接口的 date 字段口径一致。 */
+function localDateKey(date = new Date()): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
 /** 按起止日期过滤（可空；含止日 23:59:59），口径同旧版 byDateRange。 */
 function filterByDateRange(
   list: TextReportSummary[],
@@ -139,138 +121,6 @@ function filterByDateRange(
   });
 }
 
-/** 图表标题时间范围文案，口径同旧版 dayLabel（7 天显示「近一周」）。 */
-function dayLabel(days: string): string {
-  const num = parseInt(days, 10);
-  if (!num) {
-    return '全部';
-  }
-  return num === 7 ? '近一周' : `近 ${num} 天`;
-}
-
-/** 五张统计卡：口径同旧版 renderStats，基于筛选后（含重复）列表按 student_id 去重。 */
-function buildStats(list: TextReportSummary[]) {
-  const students = new Set<string>();
-  const todayStudents = new Set<string>();
-  const focus = new Set<string>();
-  let todayReports = 0;
-  const d0 = new Date();
-  d0.setHours(0, 0, 0, 0);
-  const todayStart = d0.getTime() / 1000;
-  list.forEach((report) => {
-    students.add(report.student_id);
-    if ((report.created_at ?? 0) >= todayStart) {
-      todayReports += 1;
-      todayStudents.add(report.student_id);
-    }
-    if (riskLevel(report) === 'high') {
-      focus.add(report.student_id);
-    }
-  });
-  return {
-    students: students.size,
-    todayStudents: todayStudents.size,
-    reports: list.length,
-    todayReports,
-    focus: focus.size,
-  };
-}
-
-interface FactorBar {
-  factor: string;
-  count: number;
-  pct: number;
-  level: 'ok' | 'warn' | 'focus';
-}
-
-/** 因子偏向柱数据：口径同旧版 renderChart——每生取最新报告的 top_factor 计数，柱色按班级均分。 */
-function buildFactorBars(list: TextReportSummary[]): FactorBar[] {
-  const latestByStudent = new Map<string, TextReportSummary>();
-  list.forEach((report) => {
-    const previous = latestByStudent.get(report.student_id);
-    if (!previous || (report.created_at ?? 0) >= (previous.created_at ?? 0)) {
-      latestByStudent.set(report.student_id, report);
-    }
-  });
-  const counts = new Map<string, number>(FACTOR_ORDER.map((factor) => [factor, 0]));
-  const avgAcc = new Map<string, { sum: number; n: number }>();
-  latestByStudent.forEach((report) => {
-    const avgs = report.factor_avgs ?? {};
-    let top: string | undefined = report.top_factor;
-    if (!top) {
-      // 旧数据无 top_factor 时回退：从因子均分中现场找最大项
-      let best = -Infinity;
-      FACTOR_ORDER.forEach((factor) => {
-        if (avgs[factor] != null && avgs[factor] > best) {
-          best = avgs[factor];
-          top = factor;
-        }
-      });
-    }
-    if (top && counts.has(top)) {
-      counts.set(top, (counts.get(top) ?? 0) + 1);
-    }
-    FACTOR_ORDER.forEach((factor) => {
-      const value = avgs[factor];
-      if (value == null) {
-        return;
-      }
-      const acc = avgAcc.get(factor) ?? { sum: 0, n: 0 };
-      acc.sum += value;
-      acc.n += 1;
-      avgAcc.set(factor, acc);
-    });
-  });
-  const total = latestByStudent.size;
-  return FACTOR_ORDER.map((factor) => {
-    const count = counts.get(factor) ?? 0;
-    const pct = total > 0 ? Math.round((count / total) * 100) : 0;
-    const acc = avgAcc.get(factor);
-    const avg = acc ? acc.sum / acc.n : 0;
-    const level: FactorBar['level'] = avg >= 3 ? 'focus' : avg >= 2 ? 'warn' : 'ok';
-    return { factor, count, pct, level };
-  });
-}
-
-/** 因子偏向柱状图卡（旧版 chart-wrap）：首帧 0 高，rAF 后写内联高度触发 0.5s 过渡动画。 */
-function FactorBiasChart({ title, bars }: { title: string; bars: FactorBar[] }) {
-  const chartRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const el = chartRef.current;
-    if (!el) {
-      return;
-    }
-    const raf = requestAnimationFrame(() => {
-      el.querySelectorAll<HTMLElement>('.aic-tr-col-fill').forEach((fill) => {
-        fill.style.height = `${fill.dataset.h ?? '0'}%`;
-      });
-    });
-    return () => cancelAnimationFrame(raf);
-  }, [bars]);
-  return (
-    <div className="aic-tr-chart-wrap">
-      <div className="aic-tr-legend">
-        <span><i className="aic-lg-green" />正常（均分&lt;2）</span>
-        <span><i className="aic-lg-gold" />需关注（2~3）</span>
-        <span><i className="aic-lg-orange" />重点（≥3）</span>
-      </div>
-      <h2>{title}</h2>
-      <div className="aic-tr-chart" ref={chartRef}>
-        {bars.map((bar) => (
-          <div className="aic-tr-col" key={bar.factor}>
-            <span className="aic-tr-col-num">{bar.count} 人 / {bar.pct}%</span>
-            <div className="aic-tr-col-track">
-              <div className={`aic-tr-col-fill lvl-${bar.level}`} data-h={bar.pct} />
-            </div>
-            <span className="aic-tr-col-name">{bar.factor}</span>
-          </div>
-        ))}
-      </div>
-      <p className="aic-tr-chart-tip">偏向标准：该因子均分 ≥ 2 分；柱子颜色按该因子班级均分严重程度着色</p>
-    </div>
-  );
-}
-
 // 列表状态持久化键：跳详情页返回后恢复筛选条件与滚动位置。
 const LIST_STATE_KEY = 'list-state:teacher-reports';
 
@@ -278,21 +128,37 @@ function TeacherReportsContent() {
   const router = useRouter();
   const [savedState] = useState(() => {
     try {
-      return JSON.parse(sessionStorage.getItem(LIST_STATE_KEY) ?? '{}') as
-        { classFilter?: string; keyword?: string };
+      return JSON.parse(sessionStorage.getItem(LIST_STATE_KEY) ?? '{}') as {
+        classFilter?: string;
+        keyword?: string;
+        days?: string;
+        dateFrom?: string;
+        dateTo?: string;
+      };
     } catch {
       return {};
     }
   });
   const [classFilter, setClassFilter] = useState(savedState.classFilter ?? ALL_CLASSES);
   const [keyword, setKeyword] = useState(savedState.keyword ?? '');
-  const [days, setDays] = useState('7');
-  const [dateFrom, setDateFrom] = useState('');
-  const [dateTo, setDateTo] = useState('');
+  const [days, setDays] = useState(savedState.days ?? '7');
+  const [dateFrom, setDateFrom] = useState(savedState.dateFrom ?? '');
+  const [dateTo, setDateTo] = useState(savedState.dateTo ?? '');
+  const [unmeasuredOpen, setUnmeasuredOpen] = useState(false);
+  const [briefingOpen, setBriefingOpen] = useState(false);
+  const [briefingLoading, setBriefingLoading] = useState(false);
+  const [briefingError, setBriefingError] = useState<string | null>(null);
+  const [briefingData, setBriefingData] = useState<ClassBriefingResponse | null>(null);
+  const [reminding, setReminding] = useState(false);
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
 
   useEffect(() => {
-    sessionStorage.setItem(LIST_STATE_KEY, JSON.stringify({ classFilter, keyword }));
-  }, [classFilter, keyword]);
+    sessionStorage.setItem(
+      LIST_STATE_KEY,
+      JSON.stringify({ classFilter, keyword, days, dateFrom, dateTo }),
+    );
+  }, [classFilter, keyword, days, dateFrom, dateTo]);
   useScrollRestore('scroll:teacher-reports');
 
   const classesQuery = useQuery({
@@ -315,6 +181,23 @@ function TeacherReportsContent() {
   const classes = classesQuery.data ?? [];
   const allReports = reportsQuery.data ?? [];
 
+  // 概览大屏补充数据：应测人数 + 视频通道聚合
+  const dashQuery = useQuery({
+    queryKey: ['teacher', 'dashboard-stats', classFilter, days],
+    queryFn: () => getJson<DashboardStatsResponse>(
+      `/api/teacher/dashboard-stats?class=${encodeURIComponent(classFilter)}&days=${encodeURIComponent(days)}`,
+    ),
+  });
+
+  // 未测名单按需加载：只有打开弹窗才请求，避免首屏多打一个接口
+  const unmeasuredQuery = useQuery({
+    queryKey: ['teacher', 'unmeasured', classFilter],
+    queryFn: () => getJson<UnmeasuredResponse>(
+      `/api/teacher/unmeasured${classFilter ? `?class=${encodeURIComponent(classFilter)}` : ''}`,
+    ),
+    enabled: unmeasuredOpen,
+  });
+
   // AI 综合报告：与班级筛选联动；生成中的报告继续轮询，完成后自动出现状态
   const compositesQuery = useQuery({
     queryKey: ['teacher', 'ai-composites', classFilter],
@@ -329,16 +212,20 @@ function TeacherReportsContent() {
     ),
   });
 
-  // 每位学生只展示最新一条综合报告（接口已按创建时间倒序）
-  const compositeByStudent = useMemo(() => {
-    const map = new Map<string, TeacherCompositeItem>();
-    (compositesQuery.data?.reports ?? []).forEach((item) => {
-      if (item.student_id && !map.has(item.student_id)) {
-        map.set(item.student_id, item);
-      }
-    });
-    return map;
-  }, [compositesQuery.data]);
+  // 今日预约：复用现有预约接口，只统计今日未完成/未取消/未驳回的预约
+  const appointmentsQuery = useQuery({
+    queryKey: ['teacher', 'appointments'],
+    queryFn: () => getJson<AppointmentsResponse>('/api/teacher/appointments'),
+  });
+  const todayAppointments = useMemo(() => {
+    const today = localDateKey();
+    return (appointmentsQuery.data?.appointments ?? []).filter(
+      (item) => item.date === today
+        && item.status !== 'cancelled'
+        && item.status !== 'done'
+        && item.status !== 'rejected',
+    ).length;
+  }, [appointmentsQuery.data]);
 
   // 天数 + 起止日期 + 关键字联合筛选，统计/图表/列表全部联动（旧版 applyFilter 口径）。
   const filteredReports = useMemo(() => {
@@ -357,138 +244,236 @@ function TeacherReportsContent() {
 
   const latestReports = useMemo(() => latestPerStudent(filteredReports), [filteredReports]);
 
-  const stats = useMemo(() => buildStats(filteredReports), [filteredReports]);
+  const dashboardModel = useMemo(
+    () => buildDashboardModel(latestReports, dashQuery.data ?? null, {
+      todayAppointments,
+      // 本周新增按提交次数统计，且不受日期/关键字筛选影响（只跟随班级）
+      rawReports: allReports,
+      // 较上次对比需要完整历史，避免日期筛选后对上错误的报告
+      allReports,
+    }),
+    [latestReports, dashQuery.data, todayAppointments, allReports],
+  );
 
-  const factorBars = useMemo(() => buildFactorBars(filteredReports), [filteredReports]);
+  // 班级简报沿用当前工作台的筛选口径，保证数字与图表一致
+  const briefingRange = useMemo(() => {
+    if (dateFrom || dateTo) {
+      return `${dateFrom || '最早'} 至 ${dateTo || '今天'}`;
+    }
+    return DAY_OPTIONS.find((option) => option.value === days)?.label ?? '当前范围';
+  }, [dateFrom, dateTo, days]);
 
-  const statCards: { label: string; value: number; focus?: boolean }[] = [
-    { label: '总人数', value: stats.students },
-    { label: '今日检测人数', value: stats.todayStudents },
-    { label: '总检测次数', value: stats.reports },
-    { label: '今日检测次数', value: stats.todayReports },
-    { label: '重点关注人数（危机或总分>300）', value: stats.focus, focus: true },
-  ];
+  const generateBriefing = async () => {
+    setBriefingLoading(true);
+    setBriefingError(null);
+    try {
+      const kpi = dashboardModel.kpi;
+      const stats: ClassBriefingStats = {
+        total_students: kpi.totalStudents,
+        tested: kpi.tested,
+        text_pct: kpi.textPct,
+        high: kpi.high,
+        medium: kpi.medium,
+        low: kpi.low,
+        normal: kpi.normal,
+        video_done: kpi.videoDone,
+        video_pct: kpi.videoPct,
+        new_high: kpi.newHigh,
+        downgraded: kpi.downgraded,
+        high_delta: kpi.highDelta,
+      };
+      const data = await postJson<ClassBriefingResponse>('/api/teacher/class-briefing', {
+        class: classFilter,
+        range_label: briefingRange,
+        stats,
+        top_factors: dashboardModel.factorRank.slice(0, 3).map((row) => ({
+          name: row.name,
+          avg: row.avg,
+          over: row.over,
+        })),
+      });
+      setBriefingData(data);
+    } catch {
+      setBriefingData(null);
+      setBriefingError('班级简报生成失败，请稍后重试。');
+    } finally {
+      setBriefingLoading(false);
+    }
+  };
+
+  const openBriefing = () => {
+    setBriefingOpen(true);
+    setBriefingData(null);
+    void generateBriefing();
+  };
+
+  // 未测提醒：成功后刷新名单，让“24h 内已提醒”状态立即生效
+  const remindUnmeasured = async (studentIds: string[]): Promise<boolean> => {
+    setReminding(true);
+    try {
+      const data = await postJson<RemindUnmeasuredResponse>(
+        '/api/teacher/unmeasured/remind',
+        { class: classFilter, student_ids: studentIds },
+      );
+      toast({
+        title: `已提醒 ${data.sent} 人`,
+        description: data.skipped ? `${data.skipped} 人近期已提醒，已自动跳过` : undefined,
+        variant: 'success',
+      });
+      await queryClient.invalidateQueries({ queryKey: ['teacher', 'unmeasured', classFilter] });
+      return true;
+    } catch (error) {
+      toast({
+        title: '提醒发送失败',
+        description: error instanceof ApiError ? error.message : '请稍后重试',
+        variant: 'destructive',
+      });
+      return false;
+    } finally {
+      setReminding(false);
+    }
+  };
+
+  // 高危报告标记"已通知班主任"：成功后乐观更新列表缓存，两 Tab 状态同步
+  const notifyReport = async (reportId: string) => {
+    try {
+      await postJson<{ ok: boolean }>(`/api/teacher/report/${encodeURIComponent(reportId)}/notify`);
+      queryClient.setQueryData<TextReportSummary[]>(
+        ['teacher', 'reports', classFilter],
+        (old) => (old ?? []).map((report) => (
+          (report.id ?? report.report_id) === reportId
+            ? { ...report, notify_status: 'notified' }
+            : report
+        )),
+      );
+    } catch {
+      // 通知失败保持按钮可重试，不弹全局错误打断大屏浏览
+    }
+  };
 
   const classLabel = classFilter || (classes.length ? `全部班级（${classes.length}）` : '全部班级');
-
-  // AI 综合报告状态单元：无记录显示 —；生成中不可进入；完成后进入学生详情页查看专业版
-  const renderCompositeCell = (studentId: string, textReportId: string) => {
-    const item = compositeByStudent.get(studentId);
-    if (!item) {
-      return <span style={{ color: '#8aa0b0' }}>—</span>;
-    }
-    if (item.status === 'processing' || item.status === 'pending') {
-      return <span className="aic-tr-tag-status watch">生成中</span>;
-    }
-    if (item.status === 'failed') {
-      return <span className="aic-tr-tag-status focus">生成失败</span>;
-    }
-    return (
-      <button
-        type="button"
-        className="aic-tr-btn-view"
-        disabled={!textReportId}
-        title={item.risk ? '该生文本报告存在高风险信号，请优先查看' : undefined}
-        onClick={() =>
-          router.push(`/teacher/report/detail/${encodeURIComponent(textReportId)}`)
-        }
-      >
-        {item.risk ? (
-          <span style={{ color: '#d9534f', fontWeight: 600, marginRight: 4 }}>风险 ·</span>
-        ) : null}
-        查看
-        {item.teacher_read ? null : <span className="aic-nav-dot" aria-label="有新综合报告" />}
-      </button>
-    );
-  };
 
   const loadError = classesQuery.isError || reportsQuery.isError;
 
   return (
     <AppShell
       role="teacher"
-      pageClassName="min-h-screen px-[24px] pb-[70px] pt-[20px]"
-      headNavClassName="mb-[12px] flex flex-wrap items-center gap-[10px]"
+      pageClassName={styles.page}
+      hideHeadNav
     >
-      <h1 className="aic-page-title mb-[8px]">📋 本班级同学心理测试报告</h1>
-      <p className="aic-tr-sub">{classLabel}</p>
-
-      <div className="aic-glass aic-tr-toolbar">
-        <label className="aic-tr-label">
-          统计天数：
-          <select
-            className="aic-tr-select"
-            value={days}
-            onChange={(event) => setDays(event.target.value)}
-            aria-label="统计天数"
-          >
-            {DAY_OPTIONS.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="aic-tr-label">
-          起
-          <input
-            type="date"
-            className="aic-tr-date"
-            value={dateFrom}
-            onChange={(event) => setDateFrom(event.target.value)}
-            aria-label="起始日期"
-          />
-        </label>
-        <label className="aic-tr-label">
-          止
-          <input
-            type="date"
-            className="aic-tr-date"
-            value={dateTo}
-            onChange={(event) => setDateTo(event.target.value)}
-            aria-label="截止日期"
-          />
-        </label>
-        <label className="aic-tr-label">
-          班级：
-          <select
-            className="aic-tr-select"
-            value={classFilter}
-            onChange={(event) => setClassFilter(event.target.value)}
-            aria-label="选择班级"
-          >
-            <option value={ALL_CLASSES}>📍 我绑定的全部班级</option>
-            {classes.map((className) => (
-              <option key={className} value={className}>
-                {className}
-              </option>
-            ))}
-          </select>
-        </label>
-        <input
-          className="aic-tr-search"
-          value={keyword}
-          onChange={(event) => setKeyword(event.target.value)}
-          placeholder="搜索学生姓名 / 场景…"
-        />
-        <span className="aic-tr-count">共 {filteredReports.length} 份报告</span>
-      </div>
-
-      {/* 统计卡片（数据大屏 5 卡，随筛选联动）：口径同旧版 renderStats */}
-      <div className="aic-tr-stat-cards">
-        {statCards.map((card) => (
-          <div
-            key={card.label}
-            className={`aic-glass aic-tr-stat-card${card.focus ? ' focus' : ''}`}
-          >
-            <div className="aic-tr-num aic-tr-hl-num">{card.value}</div>
-            <div className="aic-tr-lbl"><span className="aic-txt-hl">{card.label}</span></div>
+      {/* 顶部通栏：品牌 + 筛选区 */}
+      <header className={styles.topbar}>
+        {/* 路由级返回入口：无历史时回退到教师个人中心；「返回首页」保留原 head-nav 能力 */}
+        <div className={styles.topbarNav}>
+          <BackButton fallbackHref="/profile" />
+          <Link href="/" className="ui-back-link">
+            返回首页
+          </Link>
+        </div>
+        <div className={styles.brand}>
+          <div className={styles.brandMark}>
+            <svg className={styles.icon} viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 1 0-7.8 7.8l8.8 8.6 8.8-8.6a5.5 5.5 0 0 0 0-7.8Z" />
+              <path d="M3.5 12h4l1.6-3 2.4 6 1.8-3h5.2" />
+            </svg>
           </div>
-        ))}
-      </div>
+          <div>
+            <div className={styles.brandTitle}>心理健康测评数据工作台</div>
+            <div className={styles.brandSub}>校园心理普查 · 教师端 · {classLabel}</div>
+          </div>
+        </div>
 
+        <div className={styles.filters}>
+          <label className={styles.filter}>
+            <PicIcon name="data_calendar" size={14} color="#9aaec2" />
+            统计天数
+            <select
+              className={styles.control}
+              value={days}
+              onChange={(event) => setDays(event.target.value)}
+              aria-label="统计天数"
+            >
+              {DAY_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className={styles.filter}>
+            起
+            <input
+              type="date"
+              className={`${styles.control} ${styles.dateControl}`}
+              value={dateFrom}
+              onChange={(event) => setDateFrom(event.target.value)}
+              aria-label="起始日期"
+            />
+          </label>
+
+          <label className={styles.filter}>
+            止
+            <input
+              type="date"
+              className={`${styles.control} ${styles.dateControl}`}
+              value={dateTo}
+              onChange={(event) => setDateTo(event.target.value)}
+              aria-label="截止日期"
+            />
+          </label>
+
+          <label className={styles.filter}>
+            <PicIcon name="data_grid" size={14} color="#9aaec2" />
+            <select
+              className={styles.control}
+              value={classFilter}
+              onChange={(event) => setClassFilter(event.target.value)}
+              aria-label="选择班级"
+            >
+              <option value={ALL_CLASSES}>全部绑定班级</option>
+              {classes.map((className) => (
+                <option key={className} value={className}>
+                  {className}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className={styles.search}>
+            <svg className={styles.icon} viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="10.5" cy="10.5" r="6" />
+              <path d="m15 15 4.5 4.5" />
+            </svg>
+            <input
+              className={styles.searchInput}
+              value={keyword}
+              onChange={(event) => setKeyword(event.target.value)}
+              placeholder="搜索学生姓名 / 场景…"
+            />
+          </label>
+
+          <span className={styles.count}>报告总数 <b>{filteredReports.length}</b> 份</span>
+
+          <Link href="/teacher/follow-up" className={styles.briefingBtn}>
+            🌱 教师跟进
+          </Link>
+
+          <button
+            type="button"
+            className={styles.briefingBtn}
+            onClick={openBriefing}
+            disabled={briefingLoading}
+          >
+            <Sparkles className={styles.icon} />
+            AI 班级简报
+          </button>
+        </div>
+      </header>
+
+      {/* 报告列表已并入概览：学生明细表位于概览中栏，筛选口径保持一致 */}
       {loadError ? (
-        <Alert variant="destructive" className="mb-4">
+        <Alert variant="destructive" className={styles.alert}>
           <AlertTriangle className="h-4 w-4" />
           <AlertDescription className="flex items-center justify-between gap-3">
             {classesQuery.isError ? '班级列表' : '测评报告'}加载失败，请稍后重试。
@@ -507,89 +492,41 @@ function TeacherReportsContent() {
         </Alert>
       ) : null}
 
-      {reportsQuery.isLoading ? <LoadingSkeleton rows={3} /> : null}
+      <ClassDashboard
+        model={dashboardModel}
+        latest={latestReports}
+        reportTotal={filteredReports.length}
+        composites={compositesQuery.data?.reports ?? []}
+        activeClass={classFilter === ALL_CLASSES ? null : classFilter}
+        onClassSelect={(name) => setClassFilter((current) => (current === name ? ALL_CLASSES : name))}
+        onShowUnmeasured={() => setUnmeasuredOpen(true)}
+        onViewReport={(id) => router.push(`/teacher/report/detail/${encodeURIComponent(id)}`)}
+        onNotify={(id) => void notifyReport(id)}
+        onViewComposite={(id) => router.push(`/teacher/report/detail/${encodeURIComponent(id)}`)}
+      />
 
-      <div className="aic-tr-table-wrap">
-        {/* 表头（固定在顶部，不参与滚动） */}
-        <table className="aic-tr-table-head">
-          <thead>
-            <tr>
-              <th>学生姓名</th><th>测评场景</th><th>总分</th><th>阳性项目数</th>
-              <th>危机信号</th><th>状态</th><th>AI 综合报告</th><th>提交时间</th><th>操作</th>
-            </tr>
-          </thead>
-        </table>
-        {/* 滚动容器（只包 tbody，滚动条从表头下方开始） */}
-        <div className="aic-tr-scroll-list">
-          <table className="aic-tr-table-body">
-            <tbody>
-              {latestReports.map((report) => {
-                const id = reportId(report);
-                const level = riskLevel(report);
-                return (
-                  <tr
-                    key={id || `${report.student_id}-${report.created_at}`}
-                    className={
-                      level === 'high' ? 'row-focus' : level === 'watch' ? 'row-watch' : 'row-ok'
-                    }
-                  >
-                    <td><span className="aic-txt-hl">{report.student_name}</span></td>
-                    <td><span className="aic-txt-hl">{scenarioName(report.scenario)}</span></td>
-                    <td><span className="aic-txt-hl">{report.total_score != null ? report.total_score : '-'}</span></td>
-                    <td>
-                      <span className="aic-txt-hl">
-                        {(report.positive_count ?? report.pos_item_count) != null
-                          ? (report.positive_count ?? report.pos_item_count)
-                          : '-'}
-                      </span>
-                    </td>
-                    <td>
-                      {report.crisis
-                        ? <span className="aic-tr-tag-crisis">⚠️ 有</span>
-                        : <span className="aic-tr-tag-ok">无</span>}
-                    </td>
-                    <td>
-                      <span
-                        className={
-                          level === 'high'
-                            ? 'aic-tr-tag-status focus'
-                            : level === 'watch'
-                              ? 'aic-tr-tag-status watch'
-                              : 'aic-tr-tag-status ok'
-                        }
-                      >
-                        {level === 'high' ? '重点关注' : level === 'watch' ? '需关注' : '正常'}
-                      </span>
-                    </td>
-                    <td>
-                      {renderCompositeCell(report.student_id, id)}
-                    </td>
-                    <td><span className="aic-txt-hl">{formatTimestamp(report.created_at)}</span></td>
-                    <td>
-                      <button
-                        type="button"
-                        className="aic-tr-btn-view"
-                        disabled={!id}
-                        onClick={() =>
-                          router.push(`/teacher/report/detail/${encodeURIComponent(id)}`)
-                        }
-                      >
-                        查看报告
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-        {!reportsQuery.isLoading && latestReports.length === 0 ? (
-          <p className="aic-tr-empty-tip">所选时间范围内暂无学生提交测评报告。</p>
-        ) : null}
-      </div>
+      <UnmeasuredDialog
+        open={unmeasuredOpen}
+        loading={unmeasuredQuery.isLoading}
+        error={unmeasuredQuery.isError ? '未测名单加载失败，请稍后重试。' : null}
+        students={unmeasuredQuery.data?.students ?? []}
+        studentTotal={unmeasuredQuery.data?.student_total ?? 0}
+        tested={unmeasuredQuery.data?.tested ?? 0}
+        classLabel={classFilter === ALL_CLASSES ? null : classFilter}
+        onClose={() => setUnmeasuredOpen(false)}
+        onRetry={() => void unmeasuredQuery.refetch()}
+        reminding={reminding}
+        onRemind={remindUnmeasured}
+      />
 
-      {/* 因子偏向柱状图：标题随统计天数联动（旧版 dayLabel + renderChart） */}
-      <FactorBiasChart title={`${dayLabel(days)}内偏向各个因子的人数`} bars={factorBars} />
+      <ClassBriefingDialog
+        open={briefingOpen}
+        loading={briefingLoading}
+        error={briefingError}
+        data={briefingData}
+        onClose={() => setBriefingOpen(false)}
+        onRetry={() => void generateBriefing()}
+      />
     </AppShell>
   );
 }

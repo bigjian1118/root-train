@@ -17,6 +17,7 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'rea
 import { AppShell } from '@/components/business/app-shell';
 import { AuthGuard } from '@/components/business/auth-guard';
 import { EmptyState } from '@/components/business/empty-state';
+import { InterventionCasesCard } from '@/components/business/intervention-cases-card';
 import { LoadingSkeleton } from '@/components/business/loading-skeleton';
 import { MarkdownText } from '@/components/business/markdown-text';
 import { Badge } from '@/components/ui/badge';
@@ -25,6 +26,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Select } from '@/components/ui/select';
 import { useToast } from '@/components/ui/toast';
 import { ApiError, getJson, postJson } from '@/lib/api';
+import { riskLevel } from '@/lib/teacher-dashboard';
 import type { TextReportSummary } from '@/lib/types';
 import { formatTimestamp } from '@/lib/utils';
 
@@ -194,6 +196,13 @@ function InterventionContent() {
   const displayName = result?.studentName || '该学生';
   const classLabel = result?.className || (classFilter || '全部班级');
 
+  // 建立跟进只允许高危/中危/低危学生，正常学生不生成跟进单
+  const activeReport = useMemo(
+    () => (reportsQuery.data ?? []).find((report) => report.student_id === activeStudentId),
+    [reportsQuery.data, activeStudentId],
+  );
+  const activeRisk = activeReport ? riskLevel(activeReport) : undefined;
+
   const plainText = result
     ? `${STATUS_MARK}\n${result.status || '（无状态分析）'}\n\n${PLAN_MARK}\n${
         result.plan || '（无干预方案正文）'
@@ -236,8 +245,8 @@ function InterventionContent() {
       headNavClassName="mb-[14px] flex flex-wrap items-center gap-[12px]"
     >
       {/* 旧版 intervention.html 标题口径：🤖 大标题 + 元信息行 */}
-      <h1 className="aic-iv-h1">🤖 AI 综合干预建议</h1>
-      <p className="aic-iv-meta">
+      <h1 className="ui-iv-h1">🤖 AI 综合干预建议</h1>
+      <p className="ui-iv-meta">
         {displayName} · {classLabel}
         {result?.generatedAt ? ` · 生成于 ${formatTimestamp(result.generatedAt)}` : ''}
       </p>
@@ -312,6 +321,12 @@ function InterventionContent() {
         </Card>
       ) : null}
 
+      <InterventionCasesCard
+        studentId={activeStudentId || undefined}
+        riskLevel={activeRisk && activeRisk !== 'normal' ? activeRisk : undefined}
+        classFilter={classFilter}
+      />
+
       {!queryStudentId && reportsQuery.isLoading ? <LoadingSkeleton rows={2} /> : null}
 
       {!queryStudentId && !reportsQuery.isLoading && students.length === 0 ? (
@@ -323,18 +338,18 @@ function InterventionContent() {
       ) : null}
 
       {loading ? (
-        <div className="aic-glass aic-iv-state">
+        <div className="ui-glass ui-iv-state">
           正在结合该生最新文本测评与视频情绪报告生成干预建议，请稍候…
         </div>
       ) : null}
 
       {!loading && errorText ? (
-        <div className="aic-glass aic-iv-state error">
+        <div className="ui-glass ui-iv-state error">
           <p>{errorText}</p>
           {activeStudentId ? (
             <button
               type="button"
-              className="aic-btn aic-btn-ghost"
+              className="ui-btn ui-btn-ghost"
               style={{ marginTop: 14 }}
               onClick={() => void generate(activeStudentId)}
             >
@@ -379,11 +394,11 @@ function InterventionContent() {
           </Card>
 
           {/* 旧版模块一：简要状态分析（文案与结构 1:1） */}
-          <section className="aic-glass aic-iv-card">
+          <section className="ui-glass ui-iv-card">
             <h2>
-              <span className="aic-txt-hl">一、简要状态分析</span>
+              <span className="ui-txt-hl">一、简要状态分析</span>
             </h2>
-            <div className="aic-iv-status">
+            <div className="ui-iv-status">
               {result.status ? (
                 <MarkdownText content={result.status} />
               ) : (
@@ -393,11 +408,11 @@ function InterventionContent() {
           </section>
 
           {/* 旧版模块二：具体干预方案（发光描边强调） */}
-          <section className="aic-glass aic-iv-card aic-iv-plan-card">
+          <section className="ui-glass ui-iv-card ui-iv-plan-card">
             <h2>
-              <span className="aic-txt-hl">二、具体干预方案</span>
+              <span className="ui-txt-hl">二、具体干预方案</span>
             </h2>
-            <div className="aic-iv-status">
+            <div className="ui-iv-status">
               {result.plan ? (
                 <MarkdownText content={result.plan} />
               ) : (
@@ -407,7 +422,7 @@ function InterventionContent() {
           </section>
 
           {/* 旧版底部统一免责声明（文案一字不差） */}
-          <p className="aic-iv-disclaimer">
+          <p className="ui-iv-disclaimer">
             ⚠️ 本页内容由 AI 辅助生成，仅供教师沟通指导参考，不能替代专业心理诊断与治疗。如有持续困扰，建议寻求专业心理咨询师帮助。
           </p>
         </div>

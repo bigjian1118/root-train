@@ -43,8 +43,7 @@ def _provider() -> dict:
     return {
         "base_url": Config.VLLM_BASE_URL,
         "api_key": Config.VLLM_API_KEY,
-        # vLLM 以 --lora-modules 注册适配器名，优先使用领域微调模型名
-        "model": Config.LLM_LORA_NAME or Config.LLM_MODEL,
+        "model": Config.LLM_MODEL,
     }
 
 

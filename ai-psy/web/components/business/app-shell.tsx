@@ -20,9 +20,13 @@ interface AppShellProps {
   pageClassName?: string;
   /** 旧版各页 .head-nav 的 gap/margin 数值不一（8~12px），按对应页面 CSS 原值传入覆盖。 */
   headNavClassName?: string;
+  /** 隐藏通用顶部导航（返回上一页/返回首页），由页面自行渲染统一返回按钮。 */
+  hideHeadNav?: boolean;
 }
 
-export function AppShell({ children, bare = false, pageClassName, headNavClassName }: AppShellProps) {
+export function AppShell({
+  children, bare = false, pageClassName, headNavClassName, hideHeadNav = false,
+}: AppShellProps) {
   const router = useRouter();
 
   if (bare) {
@@ -36,14 +40,16 @@ export function AppShell({ children, bare = false, pageClassName, headNavClassNa
 
   return (
     <div className={pageClassName ?? 'mx-auto min-h-screen max-w-[1200px] px-6 py-6'}>
-      <div className={headNavClassName ?? 'mb-[14px] flex flex-wrap items-center gap-[10px]'}>
-        <button type="button" className="aic-back" onClick={() => router.back()}>
-          ← 返回上一页
-        </button>
-        <Link href="/" className="aic-back-link">
-          返回首页
-        </Link>
-      </div>
+      {hideHeadNav ? null : (
+        <div className={headNavClassName ?? 'mb-[14px] flex flex-wrap items-center gap-[10px]'}>
+          <button type="button" className="ui-back" onClick={() => router.back()}>
+            ← 返回上一页
+          </button>
+          <Link href="/" className="ui-back-link">
+            返回首页
+          </Link>
+        </div>
+      )}
       <main className="min-w-0">{children}</main>
       {/* 旧版 auth.js 全站注入的悬浮身份徽章（固定右上角） */}
       <AuthBadge />

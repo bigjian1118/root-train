@@ -1,12 +1,13 @@
 'use client';
 
-import { AlertTriangle, ArrowLeft, FileText, RefreshCw } from 'lucide-react';
+import { AlertTriangle, FileText, RefreshCw } from 'lucide-react';
 import Link from 'next/link';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 
 import { AuthGuard } from '@/components/business/auth-guard';
+import { BackButton } from '@/components/business/back-button';
 import { EmptyState } from '@/components/business/empty-state';
 import { LoadingSkeleton } from '@/components/business/loading-skeleton';
 import { MarkdownText } from '@/components/business/markdown-text';
@@ -38,9 +39,11 @@ function verdictText(gsi: number): string {
 const EMOTION_CN: Record<string, string> = {
   anger: '愤怒', disgust: '厌恶', fear: '恐惧',
   happiness: '快乐', sadness: '悲伤', surprise: '惊讶', neutral: '中性',
+  unknown: '未知',  // 无效数据（概率全 0）时网关返回 unknown，避免展示英文原值
 };
 
-const EMOTION_ORDER = ['anger', 'disgust', 'fear', 'happiness', 'sadness', 'surprise'];
+// 7 类情绪（含 neutral 平静）；历史报告只有 6 类时按 emotions[k] != null 过滤，向下兼容
+const EMOTION_ORDER = ['anger', 'disgust', 'fear', 'happiness', 'sadness', 'surprise', 'neutral'];
 
 // 综合报告同一份正文含「学生版 / 教师版」两段；教师端只展示专业版，避免与学生版重复
 const TEACHER_SECTION_MARK = '## 教师版';
@@ -237,7 +240,7 @@ function VideoParamTrend({ records }: {
   );
 }
 
-/** 六种情绪变化趋势（六张小折线图） */
+/** 各情绪变化趋势小折线图（按有数据的情绪出图，历史报告无 neutral 时不展示） */
 function EmotionTrends({ records }: {
   records: { emotions: Record<string, number>; date?: string }[];
 }) {
@@ -246,8 +249,11 @@ function EmotionTrends({ records }: {
   }
   const EMO: [string, string][] = [
     ['anger', '愤怒'], ['disgust', '厌恶'], ['fear', '恐惧'],
-    ['happiness', '快乐'], ['sadness', '悲伤'], ['surprise', '惊讶'],
+    ['happiness', '快乐'], ['sadness', '悲伤'], ['surprise', '惊讶'], ['neutral', '中性'],
   ];
+  const visibleEmo = EMO.filter(([key]) => records.some(
+    (record) => record.emotions && record.emotions[key] != null,
+  ));
   const recs = records.slice().reverse();
   const multi = recs.length >= 2;
   const W = 300, H = 130, padL = 30, padR = 12, padT = 12, padB = 22;
@@ -255,7 +261,7 @@ function EmotionTrends({ records }: {
 
   return (
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
-      {EMO.map(([key, cn]) => {
+      {visibleEmo.map(([key, cn]) => {
         const vals = recs.map((r) => Math.max(0, Math.min(1, (r.emotions && r.emotions[key]) || 0)));
         const X = (i: number) => (recs.length === 1 ? padL + iw / 2 : padL + (iw * i) / (recs.length - 1));
         const Y = (v: number) => padT + (1 - v) * ih;
@@ -298,18 +304,7 @@ function EmotionTrends({ records }: {
 
 function ReportDetailContent() {
   const params = useParams<{ id: string }>();
-  const router = useRouter();
   const id = decodeURIComponent(params.id ?? '');
-
-  // 直达链接（history.state.idx 为空）时 back() 无效，需回退到固定列表路径（与原 DetailPageShell 逻辑一致）。
-  const handleBack = () => {
-    const hasHistory = typeof window !== 'undefined' && (window.history.state?.idx ?? 0) > 0;
-    if (hasHistory) {
-      router.back();
-      return;
-    }
-    router.replace('/teacher/reports');
-  };
 
   const detailQuery = useQuery({
     queryKey: ['teacher', 'report-detail', id],
@@ -430,43 +425,43 @@ function ReportDetailContent() {
       : '';
 
   return (
-    <div className="aic-rpt-full">
+    <div className="ui-rpt-full">
       {/* 左侧固定信息栏：基础信息 + 历史记录 + 趋势图 + 返回按钮（功能与数据完全保留） */}
       {detail ? (
-        <aside className="aic-rpt-side aic-glass">
-          <div className="aic-report-info-rows">
-            <div className="aic-report-info-row">
+        <aside className="ui-rpt-side ui-glass">
+          <div className="ui-report-info-rows">
+            <div className="ui-report-info-row">
               <span className="ik">姓名</span>
               <span className="iv">{detail.student_name || '—'}</span>
             </div>
-            <div className="aic-report-info-row">
+            <div className="ui-report-info-row">
               <span className="ik">性别</span>
               <span className="iv">—</span>
             </div>
-            <div className="aic-report-info-row">
+            <div className="ui-report-info-row">
               <span className="ik">年龄</span>
               <span className="iv">—</span>
             </div>
-            <div className="aic-report-info-row">
+            <div className="ui-report-info-row">
               <span className="ik">身份</span>
               <span className="iv">学生（教师端查看）</span>
             </div>
-            <div className="aic-report-info-row">
+            <div className="ui-report-info-row">
               <span className="ik">班级</span>
               <span className="iv">{detail.class || detail.student_class || '—'}</span>
             </div>
-            <div className="aic-report-info-row">
+            <div className="ui-report-info-row">
               <span className="ik">检测时间</span>
               <span className="iv">{time || '—'}</span>
             </div>
           </div>
 
-          <hr className="aic-grad-divider" style={{ alignSelf: 'stretch' }} />
+          <hr className="ui-grad-divider" style={{ alignSelf: 'stretch' }} />
 
           <h3 style={{ fontSize: 15, color: '#5b7688', alignSelf: 'flex-start', marginBottom: 8 }}>
             历史检测记录
           </h3>
-          <ul className="aic-report-history-list">
+          <ul className="ui-report-history-list">
             {history.length === 0 ? (
               <li className="h-empty">暂无历史记录</li>
             ) : (
@@ -495,34 +490,31 @@ function ReportDetailContent() {
 
           {trendPoints.length >= 2 && (
             <>
-              <hr className="aic-grad-divider" style={{ alignSelf: 'stretch' }} />
-              <div className="aic-report-chart-panel" style={{ width: '100%', padding: '12px 10px 6px' }}>
+              <hr className="ui-grad-divider" style={{ alignSelf: 'stretch' }} />
+              <div className="ui-report-chart-panel" style={{ width: '100%', padding: '12px 10px 6px' }}>
                 <h3 style={{ fontSize: 14, marginBottom: 4 }}>综合状态趋势</h3>
                 <TrendChart points={trendPoints} />
               </div>
             </>
           )}
 
-          <div className="aic-report-side-actions">
-            <Link href="/teacher/reports" className="aic-btn aic-btn-ghost w-full">
+          <div className="ui-report-side-actions">
+            <Link href="/teacher/reports" className="ui-btn ui-btn-ghost w-full">
               返回班级列表
             </Link>
           </div>
         </aside>
       ) : null}
 
-      <main className="aic-rpt-body">
+      <main className="ui-rpt-body">
         {/* 顶部标题栏：返回 + 主标题 + 居中副标题元信息行 */}
         <section>
-          <div className="aic-rpt-titleline">
-            <Button variant="outline" size="sm" onClick={handleBack} className="shrink-0">
-              <ArrowLeft className="h-4 w-4" />
-              返回
-            </Button>
+          <div className="ui-rpt-titleline">
+            <BackButton fallbackHref="/teacher/reports" />
             <h1>{detail ? `专属测评报告 · ${detail.student_name}` : '专属测评报告'}</h1>
           </div>
           {detail ? (
-            <p className="aic-rpt-subline">
+            <p className="ui-rpt-subline">
               测评人群：{detail.scenario_name || '通用'} | 提交时间：{time} | 报告编号：{id}
             </p>
           ) : null}
@@ -562,26 +554,26 @@ function ReportDetailContent() {
         <>
           {/* 危机预警通栏提示条 */}
           {hasCrisis ? (
-            <div className="aic-report-crisis-box">
+            <div className="ui-report-crisis-box">
               ⚠️ 该同学测评中出现危机信号题目（得分≥4），建议尽快约谈并联系心理中心：400-161-9995
             </div>
           ) : null}
 
               {/* 整体心理状态结论（通栏单卡片） */}
-              <section className="aic-glass aic-rpt-card">
-                <h2 className="aic-report-h2">🌤️ 整体心理状态结论</h2>
-                <p className="aic-verdict-text" style={{ color: VERDICT_ORANGE, fontWeight: 700 }}>
+              <section className="ui-glass ui-rpt-card">
+                <h2 className="ui-report-h2">🌤️ 整体心理状态结论</h2>
+                <p className="ui-verdict-text" style={{ color: VERDICT_ORANGE, fontWeight: 700 }}>
                   {verdictText(gsi)}
                 </p>
               </section>
 
               {/* 视频表情分析（2行×2列规整网格） */}
-              <section className="aic-glass aic-rpt-card">
-                <h2 className="aic-report-h2">📹 视频表情分析</h2>
+              <section className="ui-glass ui-rpt-card">
+                <h2 className="ui-report-h2">📹 视频表情分析</h2>
                 {emotionEntries.length > 0 ? (
                   <div className="grid gap-4 md:grid-cols-2">
                     {/* 情绪参数表 */}
-                    <div className="aic-glass" style={{ padding: '16px 20px' }}>
+                    <div className="ui-glass" style={{ padding: '16px 20px' }}>
                       <h4 style={{ fontSize: 14, marginBottom: 12, color: '#2b4a5e' }}>情绪参数表</h4>
                       <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
                         <thead>
@@ -612,7 +604,7 @@ function ReportDetailContent() {
                     </div>
 
                     {/* 心态分布曲线 */}
-                    <div className="aic-glass" style={{ padding: '16px 20px' }}>
+                    <div className="ui-glass" style={{ padding: '16px 20px' }}>
                       <div className="flex items-center gap-2 mb-2">
                         <span style={{ fontSize: 11, color: '#8aa0b0' }}><i style={{ display: 'inline-block', width: 8, height: 8, background: '#6fc297', borderRadius: '50%', marginRight: 4 }} />情绪分布</span>
                         <span style={{ fontSize: 11, color: '#8aa0b0' }}><i style={{ display: 'inline-block', width: 8, height: 2, background: '#3a9bd8', marginRight: 4 }} />参考线</span>
@@ -622,7 +614,7 @@ function ReportDetailContent() {
                     </div>
 
                     {/* 生理诊断指标 */}
-                    <div className="aic-glass" style={{ padding: '16px 20px' }}>
+                    <div className="ui-glass" style={{ padding: '16px 20px' }}>
                       <h4 style={{ fontSize: 14, marginBottom: 12, color: '#2b4a5e' }}>生理诊断指标</h4>
                       <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
                         <tbody>
@@ -658,14 +650,14 @@ function ReportDetailContent() {
 
                     {/* 视频参数变化趋势 */}
                     {faceRecordsAsc.length > 0 && (
-                      <div className="aic-glass" style={{ padding: '16px 20px' }}>
+                      <div className="ui-glass" style={{ padding: '16px 20px' }}>
                         <h4 style={{ fontSize: 14, marginBottom: 8, color: '#2b4a5e' }}>视频参数变化趋势</h4>
                         <VideoParamTrend records={faceRecordsAsc} />
                       </div>
                     )}
                   </div>
                 ) : (
-                  <div className="aic-glass" style={{ padding: '20px', color: '#8aa0b0', fontSize: 13 }}>
+                  <div className="ui-glass" style={{ padding: '20px', color: '#8aa0b0', fontSize: 13 }}>
                     本报告未附带视频检测数据。学生完成面部视频分析后，情绪参数与分级曲线将在此联动展示。
                   </div>
                 )}
@@ -675,8 +667,8 @@ function ReportDetailContent() {
               </section>
 
               {/* 文本测评指标（SCL-90） */}
-              <section className="aic-glass aic-rpt-card">
-                <h2 className="aic-report-h2">📋 文本测评指标（SCL-90）</h2>
+              <section className="ui-glass ui-rpt-card">
+                <h2 className="ui-report-h2">📋 文本测评指标（SCL-90）</h2>
 
                 {/* 核心指标：4 卡横向并排 */}
                 <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -686,7 +678,7 @@ function ReportDetailContent() {
                     { num: scores.阳性项目数, lbl: '阳性项目数' },
                     { num: scores.阳性症状均分.toFixed(2), lbl: '痛苦指数 PSI' },
                   ].map((k) => (
-                    <div key={k.lbl} className="aic-glass" style={{ padding: '14px 16px', textAlign: 'center' }}>
+                    <div key={k.lbl} className="ui-glass" style={{ padding: '14px 16px', textAlign: 'center' }}>
                       <div className="hl-num" style={{ fontSize: 24, fontWeight: 800, color: '#d9a520' }}>{k.num}</div>
                       <div style={{ fontSize: 12, color: '#5b7688', marginTop: 4 }}>{k.lbl}</div>
                     </div>
@@ -694,9 +686,9 @@ function ReportDetailContent() {
                 </div>
 
                 {/* 十个因子得分范围与严重程度（按得分从高到低排序） */}
-                <div className="aic-glass" style={{ padding: '16px 20px', marginTop: 16 }}>
+                <div className="ui-glass" style={{ padding: '16px 20px', marginTop: 16 }}>
                   <h4 style={{ fontSize: 14, marginBottom: 10, color: '#2b4a5e' }}>十个因子得分范围与严重程度</h4>
-                  <div className="aic-rpt-legend">
+                  <div className="ui-rpt-legend">
                     <span><i style={{ background: '#6fc297' }} />正常</span>
                     <span><i style={{ background: '#d9a520' }} />轻·中度</span>
                     <span><i style={{ background: '#c66a35' }} />中重度</span>
@@ -725,15 +717,15 @@ function ReportDetailContent() {
 
               {/* 六种情绪变化趋势（2行×3列规整网格） */}
               {faceRecordsAsc.length > 0 && (
-                <section className="aic-glass aic-rpt-card">
-                  <h2 className="aic-report-h2">🎭 六种情绪变化趋势（视频情绪识别）</h2>
+                <section className="ui-glass ui-rpt-card">
+                  <h2 className="ui-report-h2">🎭 六种情绪变化趋势（视频情绪识别）</h2>
                   <EmotionTrends records={faceRecordsAsc} />
                 </section>
               )}
 
               {/* AI 综合报告（文本 + 视频双模态）：双报告完成后后台自动生成，本班教师可查看 */}
-              <section className="aic-glass aic-rpt-card aic-rpt-ai">
-                <h2 className="aic-report-h2">🧩 AI 综合报告（双模态）</h2>
+              <section className="ui-glass ui-rpt-card ui-rpt-ai">
+                <h2 className="ui-report-h2">🧩 AI 综合报告（双模态）</h2>
                 {compositeStatusQuery.isLoading ? (
                   <LoadingSkeleton rows={2} />
                 ) : !latestComposite ? (
@@ -743,7 +735,7 @@ function ReportDetailContent() {
                 ) : latestComposite.status === 'processing' ? (
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10, color: '#3a9bd8' }}>
                     <span
-                      className="aic-spinner"
+                      className="ui-spinner"
                       style={{ width: 16, height: 16, borderWidth: 2, margin: 0 }}
                     />
                     综合报告生成中，完成后会自动同步到班级报告体系。
@@ -755,7 +747,7 @@ function ReportDetailContent() {
                     </p>
                     <button
                       type="button"
-                      className="aic-btn aic-btn-primary"
+                      className="ui-btn ui-btn-primary"
                       onClick={() => void handleCompositeRetry()}
                     >
                       重新生成
@@ -765,7 +757,7 @@ function ReportDetailContent() {
                   <LoadingSkeleton rows={3} />
                 ) : compositeDetailQuery.data?.analysis ? (
                   <>
-                    <div className="aic-report-text">
+                    <div className="ui-report-text">
                       <MarkdownText content={pickTeacherSection(compositeDetailQuery.data.analysis.ai_content)} />
                     </div>
                     <p style={{ fontSize: 12, color: '#8aa0b0', marginTop: 10 }}>
@@ -781,7 +773,7 @@ function ReportDetailContent() {
                     综合报告内容加载失败，
                     <button
                       type="button"
-                      className="aic-btn aic-btn-ghost"
+                      className="ui-btn ui-btn-ghost"
                       style={{ padding: '2px 10px', marginLeft: 6 }}
                       onClick={() => void compositeDetailQuery.refetch()}
                     >
@@ -792,7 +784,7 @@ function ReportDetailContent() {
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, marginTop: 16 }}>
                   <Link
                     href={`/teacher/intervention?student=${encodeURIComponent(studentId)}`}
-                    className="aic-btn aic-btn-ghost"
+                    className="ui-btn ui-btn-ghost"
                   >
                     🤖 基于综合报告生成干预建议
                   </Link>
@@ -800,13 +792,19 @@ function ReportDetailContent() {
               </section>
 
               {/* 底部操作区：导出 PDF + AI 干预建议 */}
-              <div className="aic-rpt-actions">
-                <button type="button" className="aic-btn aic-btn-ghost" onClick={() => window.print()}>
+              <div className="ui-rpt-actions">
+                <button type="button" className="ui-btn ui-btn-ghost" onClick={() => window.print()}>
                   📄 导出 PDF
                 </button>
                 <Link
+                  href={`/teacher/follow-up/${encodeURIComponent(studentId)}`}
+                  className="ui-btn ui-btn-ghost"
+                >
+                  🌱 查看跟进记录
+                </Link>
+                <Link
                   href={`/teacher/intervention?student=${encodeURIComponent(studentId)}`}
-                  className="aic-btn aic-btn-ghost"
+                  className="ui-btn ui-btn-ghost"
                 >
                   🤖 AI 干预建议
                 </Link>

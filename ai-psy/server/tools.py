@@ -4,10 +4,12 @@
 TOOL_SCHEMAS 遵循 OpenAI function calling 规范，可直接发送给 vLLM；
 execute_tool 统一捕获异常，工具失败不打断 Agent 主流程。
 """
+import hmac
 import json
 
 from sqlalchemy import or_, select
 
+from .config import Config
 from .extensions import db
 from .models import AiAnalysisReport, Scl90TextReport, Student, VideoFaceReport, now_ms
 from .scoring import FACTOR_EN_MAP, apply_rf_severity, compute_scores, parse_item_answers
@@ -270,11 +272,59 @@ def _calculate_score(arguments: dict, _user: dict | None) -> dict:
     return result
 
 
+_MCP_REPORT_CONTENT_MAX = 20000
+
+
+def _verified_student(arguments: dict) -> tuple[Student | None, dict | None, dict | None]:
+    """MCP 无登录态：配置 MCP_ACCESS_TOKEN 时校验令牌，再用「学号 + 手机号」双重校验身份。"""
+    expected_token = Config.MCP_ACCESS_TOKEN
+    if expected_token:
+        provided_token = str(arguments.get("access_token") or "")
+        if not hmac.compare_digest(provided_token, expected_token):
+            return None, None, {"error": "MCP access_token 不正确"}
+    student_no = str(arguments.get("student_no") or "").strip()
+    phone = str(arguments.get("phone") or "").strip()
+    if not student_no or not phone:
+        return None, None, {"error": "需要同时提供学号 student_no 与手机号 phone"}
+    student = db.session.scalar(
+        select(Student).where(Student.student_no == student_no)
+    )
+    if not student or student.phone != phone:
+        return None, None, {"error": "学号或手机号不正确"}
+    user = {
+        "id": student.student_id,
+        "role": "student",
+        "name": student.name,
+        "class": student.class_,
+        "account": student.account,
+    }
+    return student, user, None
+
+
+def _mcp_get_report(arguments: dict, _user: dict | None) -> dict:
+    _student, user, err = _verified_student(arguments)
+    if err:
+        return err
+    return _get_user_report({}, user)
+
+
+def _mcp_save_report(arguments: dict, _user: dict | None) -> dict:
+    _student, user, err = _verified_student(arguments)
+    if err:
+        return err
+    content = str(arguments.get("content") or "")
+    if len(content) > _MCP_REPORT_CONTENT_MAX:
+        return {"error": f"报告内容过长，最多 {_MCP_REPORT_CONTENT_MAX} 字"}
+    return _save_report(arguments, user)
+
+
 _TOOL_HANDLERS = {
     "rag_search": _rag_search,
     "get_user_report": _get_user_report,
     "save_report": _save_report,
     "calculate_score": _calculate_score,
+    "mcp_get_report": _mcp_get_report,
+    "mcp_save_report": _mcp_save_report,
 }
 
 

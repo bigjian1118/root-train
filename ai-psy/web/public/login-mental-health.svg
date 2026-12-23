@@ -1,0 +1,169 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 1100" role="img" aria-label="阳光下的草地、大树与坐在长椅上阅读的人">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#e8f6ff"/>
+      <stop offset="0.52" stop-color="#f4fbf7"/>
+      <stop offset="1" stop-color="#fdf9ee"/>
+    </linearGradient>
+    <radialGradient id="sunGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#ffe9ae" stop-opacity="0.95"/>
+      <stop offset="0.55" stop-color="#ffe6a2" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#ffe6a2" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="hillFar" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#e3f3ea"/>
+      <stop offset="1" stop-color="#cfe9da"/>
+    </linearGradient>
+    <linearGradient id="hillMid" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#c6e8d3"/>
+      <stop offset="1" stop-color="#a9d8ba"/>
+    </linearGradient>
+    <linearGradient id="ground" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#b7e1c5"/>
+      <stop offset="1" stop-color="#8fcaa5"/>
+    </linearGradient>
+    <linearGradient id="trunk" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#bd9374"/>
+      <stop offset="0.55" stop-color="#a97f61"/>
+      <stop offset="1" stop-color="#8e674d"/>
+    </linearGradient>
+    <linearGradient id="canopy" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#93d0a6"/>
+      <stop offset="1" stop-color="#5da97e"/>
+    </linearGradient>
+    <linearGradient id="path" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f6ebd2"/>
+      <stop offset="1" stop-color="#ead7b2"/>
+    </linearGradient>
+    <style>
+      .cloud-a { animation: drift 26s ease-in-out infinite; }
+      .cloud-b { animation: drift 34s ease-in-out infinite reverse; }
+      .cloud-c { animation: drift 42s ease-in-out infinite; }
+      .leaf-a { animation: sway 7s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+      .leaf-b { animation: sway 9s ease-in-out infinite reverse; transform-box: fill-box; transform-origin: center; }
+      .leaf-c { animation: sway 11s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+      @keyframes drift {
+        0%, 100% { transform: translateX(0); }
+        50% { transform: translateX(18px); }
+      }
+      @keyframes sway {
+        0%, 100% { transform: translateY(0) rotate(-4deg); }
+        50% { transform: translateY(8px) rotate(6deg); }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .cloud-a, .cloud-b, .cloud-c, .leaf-a, .leaf-b, .leaf-c { animation: none; }
+      }
+    </style>
+  </defs>
+
+  <rect width="900" height="1100" fill="url(#sky)"/>
+
+  <!-- 阳光 -->
+  <circle cx="706" cy="206" r="176" fill="url(#sunGlow)"/>
+  <circle cx="706" cy="206" r="76" fill="#f7d68d" opacity="0.92"/>
+  <circle cx="706" cy="206" r="92" fill="none" stroke="#fbe6b7" stroke-width="2" opacity="0.7"/>
+
+  <!-- 云 -->
+  <g class="cloud-a" opacity="0.9">
+    <ellipse cx="188" cy="188" rx="76" ry="30" fill="#ffffff"/>
+    <ellipse cx="236" cy="172" rx="58" ry="34" fill="#ffffff"/>
+    <ellipse cx="286" cy="190" rx="52" ry="24" fill="#ffffff"/>
+  </g>
+  <g class="cloud-b" opacity="0.75">
+    <ellipse cx="540" cy="130" rx="66" ry="24" fill="#ffffff"/>
+    <ellipse cx="584" cy="116" rx="48" ry="28" fill="#ffffff"/>
+    <ellipse cx="622" cy="132" rx="42" ry="20" fill="#ffffff"/>
+  </g>
+  <g class="cloud-c" opacity="0.65">
+    <ellipse cx="760" cy="360" rx="84" ry="26" fill="#ffffff"/>
+    <ellipse cx="812" cy="346" rx="56" ry="30" fill="#ffffff"/>
+  </g>
+
+  <!-- 飞鸟 -->
+  <g fill="none" stroke="#7fa6b8" stroke-width="3" stroke-linecap="round" opacity="0.75">
+    <path d="M300 270 q12 -12 24 0 q12 -12 24 0"/>
+    <path d="M352 244 q9 -9 18 0 q9 -9 18 0"/>
+    <path d="M392 292 q7 -7 14 0 q7 -7 14 0"/>
+  </g>
+
+  <!-- 远山 -->
+  <path d="M0 640 C120 560 220 590 330 628 C440 666 520 610 640 612 C760 614 820 660 900 628 L900 760 L0 760 Z" fill="url(#hillFar)"/>
+  <path d="M0 720 C110 660 220 690 320 724 C430 762 520 700 650 706 C760 712 830 748 900 724 L900 850 L0 850 Z" fill="url(#hillMid)"/>
+
+  <!-- 草地 -->
+  <path d="M0 820 C140 786 260 806 380 828 C520 852 650 812 780 826 C830 832 870 842 900 836 L900 1100 L0 1100 Z" fill="url(#ground)"/>
+  <path d="M0 920 C180 890 300 918 440 930 C590 944 720 906 900 930 L900 1100 L0 1100 Z" fill="#7fbe98" opacity="0.55"/>
+
+  <!-- 小路 -->
+  <path d="M300 1100 C332 1010 362 936 430 872 C470 834 520 812 578 800" fill="none" stroke="url(#path)" stroke-width="74" stroke-linecap="round" opacity="0.9"/>
+  <path d="M300 1100 C332 1010 362 936 430 872 C470 834 520 812 578 800" fill="none" stroke="#fff8e8" stroke-width="46" stroke-linecap="round" opacity="0.55"/>
+
+  <!-- 大树 -->
+  <path d="M566 786 C560 730 556 684 548 636 C544 612 548 592 556 574 L590 574 C596 596 600 618 598 640 C594 684 596 734 606 786 Z" fill="url(#trunk)"/>
+  <path d="M566 656 C540 628 516 610 492 596" fill="none" stroke="#9a7157" stroke-width="14" stroke-linecap="round"/>
+  <path d="M592 640 C620 612 644 598 668 588" fill="none" stroke="#9a7157" stroke-width="13" stroke-linecap="round"/>
+
+  <g>
+    <circle cx="552" cy="520" r="112" fill="#7cbe93" opacity="0.95"/>
+    <circle cx="640" cy="486" r="96" fill="#69b284"/>
+    <circle cx="494" cy="470" r="84" fill="#98cfa9"/>
+    <circle cx="610" cy="404" r="90" fill="#5fa87c"/>
+    <circle cx="530" cy="392" r="74" fill="#8bc99f"/>
+    <circle cx="666" cy="428" r="62" fill="#7cbe93"/>
+    <circle cx="586" cy="470" r="118" fill="url(#canopy)" opacity="0.42"/>
+    <circle cx="520" cy="430" r="28" fill="#b6e0c1" opacity="0.65"/>
+    <circle cx="624" cy="390" r="22" fill="#b6e0c1" opacity="0.55"/>
+  </g>
+
+  <!-- 长椅与阅读的人 -->
+  <g>
+    <path d="M438 742 L604 742" stroke="#a97f61" stroke-width="12" stroke-linecap="round"/>
+    <path d="M452 742 L444 806" stroke="#8e674d" stroke-width="10" stroke-linecap="round"/>
+    <path d="M590 742 L598 806" stroke="#8e674d" stroke-width="10" stroke-linecap="round"/>
+    <path d="M438 712 L604 712" stroke="#bd9374" stroke-width="10" stroke-linecap="round"/>
+    <path d="M452 712 L448 742" stroke="#a97f61" stroke-width="8"/>
+    <path d="M590 712 L594 742" stroke="#a97f61" stroke-width="8"/>
+
+    <!-- 人物 -->
+    <circle cx="500" cy="662" r="19" fill="#f0c9a8"/>
+    <path d="M480 690 C482 676 492 670 500 670 C510 670 520 678 522 692 L528 742 L472 742 Z" fill="#6aa9c9"/>
+    <path d="M480 700 C466 704 458 714 456 728" fill="none" stroke="#f0c9a8" stroke-width="9" stroke-linecap="round"/>
+    <path d="M520 704 C534 708 542 716 546 728" fill="none" stroke="#f0c9a8" stroke-width="9" stroke-linecap="round"/>
+    <path d="M478 742 L470 786" stroke="#4c6f86" stroke-width="10" stroke-linecap="round"/>
+    <path d="M522 742 L530 786" stroke="#4c6f86" stroke-width="10" stroke-linecap="round"/>
+    <path d="M470 786 L456 790" stroke="#3f5b6d" stroke-width="8" stroke-linecap="round"/>
+    <path d="M530 786 L544 790" stroke="#3f5b6d" stroke-width="8" stroke-linecap="round"/>
+    <path d="M486 700 L548 716 L544 730 L482 714 Z" fill="#f7e9c9" stroke="#d9b45c" stroke-width="2"/>
+    <path d="M500 672 C492 660 500 650 510 656 C516 646 528 652 524 664" fill="#5b4638"/>
+  </g>
+
+  <!-- 草与花 -->
+  <g stroke="#5da97e" stroke-width="4" stroke-linecap="round" opacity="0.8">
+    <path d="M120 930 q4 -24 2 -38"/>
+    <path d="M136 934 q-6 -20 2 -34"/>
+    <path d="M220 958 q4 -22 0 -36"/>
+    <path d="M700 942 q4 -24 0 -38"/>
+    <path d="M720 948 q-6 -20 0 -34"/>
+    <path d="M790 980 q4 -22 0 -34"/>
+  </g>
+  <g>
+    <circle cx="146" cy="900" r="6" fill="#f2c96d"/>
+    <circle cx="160" cy="892" r="5" fill="#f0a9a1"/>
+    <circle cx="238" cy="926" r="6" fill="#f2c96d"/>
+    <circle cx="688" cy="908" r="6" fill="#f0a9a1"/>
+    <circle cx="706" cy="900" r="5" fill="#f2c96d"/>
+    <circle cx="778" cy="946" r="6" fill="#f0a9a1"/>
+    <circle cx="356" cy="978" r="6" fill="#f2c96d"/>
+    <circle cx="374" cy="986" r="5" fill="#f0a9a1"/>
+  </g>
+
+  <!-- 飘落的叶子 -->
+  <g>
+    <ellipse class="leaf-a" cx="350" cy="440" rx="9" ry="4" fill="#8bc99f" opacity="0.85" transform="rotate(-24 350 440)"/>
+    <ellipse class="leaf-b" cx="420" cy="520" rx="8" ry="4" fill="#e8c872" opacity="0.85" transform="rotate(18 420 520)"/>
+    <ellipse class="leaf-c" cx="700" cy="560" rx="9" ry="4" fill="#7cbe93" opacity="0.8" transform="rotate(-12 700 560)"/>
+  </g>
+
+  <!-- 前景柔光 -->
+  <ellipse cx="450" cy="1088" rx="520" ry="110" fill="#ffffff" opacity="0.18"/>
+</svg>
