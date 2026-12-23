@@ -1,4 +1,4 @@
-// 心晴便携版 - HTTPS 反向代理（8443 -> 127.0.0.1:6006）
+// XinXinXR - HTTPS 反向代理（8443 -> 127.0.0.1:6006）
 // 目的：浏览器仅在 https/localhost 下开放摄像头 API，局域网访问者需经此代理。
 // 零第三方依赖：仅用内置 Node（runtime\node\node.exe）的 https/http 模块。
 // SSE 流式聊天：upstream.pipe(res) 逐块透传，不缓冲，天然支持流式响应。

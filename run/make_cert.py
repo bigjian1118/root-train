@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""心晴便携版 - 自签名 HTTPS 证书生成（供 https_proxy.js 使用）
+"""XinXinXR - 自签名 HTTPS 证书生成（供 https_proxy.js 使用）
 
 为什么需要：浏览器只在"安全上下文"（https 或 localhost）下开放摄像头 API，
 局域网访问者用 http://IP:6006 无法授权摄像头，故本机加一层 HTTPS 反代。

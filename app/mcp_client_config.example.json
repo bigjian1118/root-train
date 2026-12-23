@@ -2,9 +2,9 @@
   "_comment": "MCP 客户端接入示例：将 mcpServers 内容合并进 Claude Desktop / Cursor / MCP Inspector 的配置文件，路径按实际部署位置调整",
   "mcpServers": {
     "xinqing-knowledge": {
-      "command": "<便携包路径>\\runtime\\venv\\Scripts\\python.exe",
+      "command": "<便携包根目录>\\runtime\\venv\\Scripts\\python.exe",
       "args": ["-m", "server.mcp_server"],
-      "cwd": "<便携包路径>\\app",
+      "cwd": "<便携包根目录>\\app",
       "env": {
         "PYTHONIOENCODING": "utf-8",
         "MATERIAL_AI_WORKER": "0"

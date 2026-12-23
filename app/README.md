@@ -15,9 +15,9 @@
 
 便携包已内置 PostgreSQL 数据目录、Python 虚拟环境、Node 运行时与模型权重，无需安装依赖，也无需初始化数据库。
 
-> 仓库说明：GitHub 仓库只包含源码与便携版脚本，不含 `runtime/`、`models/`、`data/pgdata/` 与 `app/.env`（完整便携包另行分发）。服务器部署见根目录 [README](../README.md)「三、安装运行指南」（`env-deployment/` 三个环境脚本 + `start_all.sh`）。
+> 仓库说明：GitHub 仓库只包含 `app/` 与 `run/`，不含 `runtime/`、`models/`、`data/` 与 `app/.env`（完整便携包另行分发）。
 
-1. 首次使用双击 `run/启动.bat`（完整便携包根目录另有环境检查入口 `启动.bat`，仅检查执行 `启动.bat /check`）；
+1. 首次使用与日常启动均双击 `run/启动.bat`（完整便携包根目录的 `启动.bat` 为环境检查入口，仅检查执行 `启动.bat /check`）。
 2. 等待窗口提示 `[OK] All services started`，浏览器访问 <http://localhost:6006>。
 3. 结束使用时双击 `run/停止.bat`。
 
@@ -120,7 +120,7 @@
 ## 📂 目录结构
 
 ```
-ai-psy/
+app/
 ├── server/                      # 新后端（Flask 应用工厂 + SQLAlchemy 2.0）
 │   ├── __init__.py              # create_app：注册蓝图、建表、健康检查、CLI
 │   ├── config.py                # 环境变量配置（DB / vLLM / 嵌入 / RAG / Agent）
@@ -281,9 +281,9 @@ PostgreSQL 16，启动时自动 `CREATE EXTENSION vector` 并 `db.create_all()`�
 | PostgreSQL | `pg_ctlcluster 16 main start` |
 | 大模型 | 默认走远程 DeepSeek，无需本地进程；离线演示时可 `conda activate qwen_env && vllm serve /root/autodl-tmp/Qwen2.5-7B-Instruct --port 8000 --served-model-name Qwen2.5-7B-Instruct --gpu-memory-utilization 0.85` 并设 `LLM_PROVIDER=vllm` |
 | BGE-M3 | `vllm serve BAAI/bge-m3 --task embed --port 8001 --gpu-memory-utilization 0.1` |
-| py-feat 网关 | `conda activate pyfeat_env && cd ai-psy && python pyfeat_gateway.py` |
-| Flask 后端 | `conda activate pyfeat_env && cd ai-psy && PORT=6007 python run_server.py` |
-| Next 前端 | `conda activate web_env && cd ai-psy/web && BACKEND_URL=http://127.0.0.1:6007 node node_modules/next/dist/bin/next build && BACKEND_URL=http://127.0.0.1:6007 node node_modules/next/dist/bin/next start -p 6006` |
+| py-feat 网关 | `conda activate pyfeat_env && cd app && python pyfeat_gateway.py` |
+| Flask 后端 | `conda activate pyfeat_env && cd app && PORT=6007 python run_server.py` |
+| Next 前端 | `conda activate web_env && cd app/web && BACKEND_URL=http://127.0.0.1:6007 node node_modules/next/dist/bin/next build && BACKEND_URL=http://127.0.0.1:6007 node node_modules/next/dist/bin/next start -p 6006` |
 
 嵌入服务不可用时后端自动回退本地确定性向量（不阻断启动，检索质量下降）。`BACKEND_URL` 在 `next build` 时固化进产物，改了后端端口必须重新 build。
 

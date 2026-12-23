@@ -40,7 +40,7 @@ finally:
 server = MCPServer(
     "xinqing-knowledge",
     instructions=(
-        "心晴便携版心理健康知识库 MCP 服务：提供校园心理文章混合检索（向量+关键词）"
+        "XinXinXR心理健康知识库 MCP 服务：提供校园心理文章混合检索（向量+关键词）"
         "与 SCL-90 量表计分能力。"
     ),
 )

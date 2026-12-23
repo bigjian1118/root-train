@@ -20,7 +20,7 @@
 
 ```bash
 conda activate pyfeat_env
-# 主依赖已随 pyfeat_env 安装（见 ai-psy/README「环境初始化脚本」：pip install scikit-learn joblib ...）
+# 主依赖已随 pyfeat_env 安装（见 app/README「环境初始化脚本」：pip install scikit-learn joblib ...）
 # train_rf.sh 检测到依赖缺失时也会自动补装，无需手动处理
 python -c "import sklearn, joblib, numpy; print('✓', sklearn.__version__)"
 ```
@@ -48,14 +48,14 @@ conda activate pyfeat_env
 
 # ② 按需修改 train_rf.sh 顶部「参数配置区」（仅样本量两项真实可调）
 
-# ③ 启动训练（脚本自动 cd 到 ai-psy 并以模块方式运行）
-bash ai-psy/rf/train_rf.sh
+# ③ 启动训练（脚本自动 cd 到 app 并以模块方式运行）
+bash app/rf/train_rf.sh
 ```
 
-等价手动命令（必须在 **ai-psy 目录**下以模块方式运行，否则 `from rf import ...` 失败）：
+等价手动命令（必须在 **app 目录**下以模块方式运行，否则 `from rf import ...` 失败）：
 
 ```bash
-cd ~/ai-psy
+cd ~/app
 python -m rf.train_text && python -m rf.train_video
 ```
 
@@ -124,7 +124,7 @@ python -m rf.train_text && python -m rf.train_video
 
 | 症状 | 原因 | 处理 |
 |---|---|---|
-| `ModuleNotFoundError: No module named 'rf'` | 不在 ai-psy 目录运行，或用了 `python rf/train_text.py` 直接路径 | 必须 `cd ai-psy` 后 `python -m rf.train_text`（train_rf.sh 已自动处理） |
+| `ModuleNotFoundError: No module named 'rf'` | 不在 app 目录运行，或用了 `python rf/train_text.py` 直接路径 | 必须 `cd app` 后 `python -m rf.train_text`（train_rf.sh 已自动处理） |
 | 后端日志「未找到模型文件…使用规则判定」 | 未训练 / autodl-fs 未挂载 / 文件缺失 | `python -m rf.train_text && python -m rf.train_video` 重训后重启 Flask |
 | 「sklearn 版本与训练时不一致，回退规则判定」 | 推理环境 sklearn 主次版本 ≠ meta.json 记录 | 对齐版本或重训刷新 meta.json |
 | 准确率低于门槛、未写模型 | 样本量不足、伪标签类别覆盖不全 | 调大 `RF_TEXT_SAMPLES` / `RF_VIDEO_SAMPLES` 重训 |

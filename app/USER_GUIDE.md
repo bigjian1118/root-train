@@ -1,24 +1,15 @@
 # 「心晴」使用文档
 
 > AI+心理健康校园测评系统 · 部署、训练与使用总说明
-> 配套细分文档：`ai-psy/README.md`（系统工程主文档）、`ai-psy/rf/README.md`（随机森林模块）、`env-deployment/部署手册-新AutoDL实例.md`（分步部署手册）
+> 配套细分文档：`app/README.md`（系统工程主文档）、`app/rf/README.md`（随机森林模块）
 
 ---
 
 ## 〇、交付形态说明（请先阅读）
 
-本作品为**服务器端 AI Web 系统**，交付形态为「源码 + 一键脚本 + 文档」，不提供单机可执行文件——系统依赖 GPU 推理服务（vLLM）、人脸分析引擎（py-feat）与数据库服务，属服务器部署形态软件，这是此类作品的标准交付方式。
+本作品以 **Windows 便携版**形态交付：`app/`（源码）+ `run/`（启动/停止脚本），以及另行分发的 `runtime/`、`models/`、`data/` 目录（不入 Git 仓库）。完整便携包无需安装依赖，双击 `run/启动.bat` 即可启动。
 
-复现与运行按下列脚本与启动步骤完成，无手工拼接命令：
-
-| 脚本 | 作用 |
-|---|---|
-| `env-deployment/setup_qwen_env.sh` | 一键配置大模型推理环境（conda + vLLM 依赖 + bf16 基座下载） |
-| `env-deployment/setup_pyfeat_env.sh` | 一键配置后端环境（conda + py-feat 权重 + 建库 + 题库 + 随机森林训练） |
-| `env-deployment/setup_web_env.sh` | 一键配置前端环境（conda web_env + Node.js 20 + 前端依赖） |
-| `ai-psy/start_all.sh` | 一键启停全部服务（PG + vLLM + 嵌入 + 网关 + Flask + Next，见第 3 步） |
-
-全流程从零到可访问约 40 分钟（不含基座下载 10~20 分钟）。
+> 说明：本文档中涉及 `env-deployment/`、`start_all.sh` 的服务器一键部署内容属于早期运维方案，相关脚本已从当前仓库移除（完整内容保留在 Git 历史中）；便携版请直接使用 `run/启动.bat`，手工服务器部署见 `app/README.md`。
 
 ---
 
@@ -38,29 +29,28 @@
 
 ### 第 1 步：上传代码
 
-把 `ai-psy/` 与 `env-deployment/` 上传到服务器（环境脚本保持 `env-deployment/` 目录结构）：
+把 `app/` 与 `env-deployment/` 上传到服务器（环境脚本保持 `env-deployment/` 目录结构）：
 
 ```powershell
 # 本地 Windows PowerShell（端口/地址以 AutoDL 控制台为准）
-scp -P <端口> -r ai-psy root@<地址>:~/ai-psy
+scp -P <端口> -r app root@<地址>:~/app
 scp -P <端口> -r env-deployment root@<地址>:~/env-deployment
 ```
 
-### 第 2 步：一键配置三环境（两个终端可并行，串行更稳）
+### 第 2 步：一键配置双环境（两个终端可并行，串行更稳）
 
 ```bash
 bash ~/env-deployment/setup_qwen_env.sh        # 推理环境：qwen_env + vLLM 栈 + 训练栈依赖 + bf16 基座下载
 bash ~/env-deployment/setup_pyfeat_env.sh      # 后端环境：pyfeat_env + py-feat 权重 + 建库 + 题库 + 随机森林训练
-bash ~/env-deployment/setup_web_env.sh         # 前端环境：web_env + Node.js 20 + 前端依赖
 ```
 
-三脚本均幂等：环境已存在/依赖已装/权重已就位/模型已训练时自动跳过对应步骤，中断可重跑。
+两脚本幂等：环境已存在/依赖已装/权重已就位/模型已训练时自动跳过对应步骤，中断可重跑。
 
 ### 第 3 步：启动与验证（推荐一键脚本）
 
 ```bash
-chmod +x ~/ai-psy/start_all.sh           # 首次执行赋权（Windows 上传后常丢可执行位）
-cd ~/ai-psy && ./start_all.sh start      # 依次拉起 PG → 主模型 → BGE-M3 → 网关 → 后端 → 前端
+chmod +x ~/app/start_all.sh           # 首次执行赋权（Windows 上传后常丢可执行位）
+cd ~/app && ./start_all.sh start      # 依次拉起 PG → 主模型 → BGE-M3 → 网关 → 后端 → 前端
 ./start_all.sh status                    # 端口 / PID / 监听状态一览
 ./start_all.sh stop                      # 全部停止（PostgreSQL 保留，便于下次直接 start）
 ./start_all.sh restart                   # 关闭当前全部进程并重新拉起（代码更新后换新进程）
@@ -73,7 +63,7 @@ cd ~/ai-psy && ./start_all.sh start      # 依次拉起 PG → 主模型 → BGE
 API_PORT=6006 WEB_PORT=3000 ./start_all.sh start
 ```
 
-日志按服务拆分在 `~/ai-psy/logs/{llm,embed,gateway,api,web}.log`，PID 在同目录 `*.pid`，排查时 `tail -f ~/ai-psy/logs/*.log`。脚本已内置前序问题的规避：`ss` 不可用改 socket 探活、`next` 可执行位丢失改用 `node` 直调、`BACKEND_URL` 变更后自动重建前端。
+日志按服务拆分在 `~/app/logs/{llm,embed,gateway,api,web}.log`，PID 在同目录 `*.pid`，排查时 `tail -f ~/app/logs/*.log`。脚本已内置前序问题的规避：`ss` 不可用改 socket 探活、`next` 可执行位丢失改用 `node` 直调、`BACKEND_URL` 变更后自动重建前端。
 
 更新代码后按需重启对应服务，不必全量 restart（vLLM 重新加载权重约 1~3 分钟）：
 
@@ -95,9 +85,9 @@ bash start_all.sh stop && bash start_all.sh start   # 等价分步写法，中�
 | PostgreSQL | `pg_ctlcluster 16 main start && pg_lsclusters` |
 | vLLM 主模型 | `conda activate qwen_env && vllm serve /root/autodl-tmp/Qwen2.5-7B-Instruct --port 8000 --served-model-name Qwen2.5-7B-Instruct --gpu-memory-utilization 0.86 --max-model-len 8192 --enable-auto-tool-choice --tool-call-parser hermes` |
 | BGE-M3 | `conda activate qwen_env && vllm serve BAAI/bge-m3 --task embed --port 8001 --served-model-name BGE-M3 --gpu-memory-utilization 0.1` |
-| Flask 后端 | `conda activate pyfeat_env && cd ~/ai-psy && PORT=6007 python run_server.py` |
-| py-feat 网关 | `conda activate pyfeat_env && cd ~/ai-psy && python pyfeat_gateway.py` |
-| Next 前端 | `conda activate web_env && cd ~/ai-psy/web && BACKEND_URL=http://127.0.0.1:6007 node node_modules/next/dist/bin/next build && BACKEND_URL=http://127.0.0.1:6007 node node_modules/next/dist/bin/next start -p 6006` |
+| Flask 后端 | `conda activate pyfeat_env && cd ~/app && PORT=6007 python run_server.py` |
+| py-feat 网关 | `conda activate pyfeat_env && cd ~/app && python pyfeat_gateway.py` |
+| Next 前端 | `conda activate web_env && cd ~/app/web && BACKEND_URL=http://127.0.0.1:6007 node node_modules/next/dist/bin/next build && BACKEND_URL=http://127.0.0.1:6007 node node_modules/next/dist/bin/next start -p 6006` |
 
 验证（端口按上面的默认值）：
 
@@ -115,10 +105,10 @@ curl http://127.0.0.1:8002/health          # 视频网关正常（detector_loade
 
 ### 第 4 步：清空业务数据（演示前重置，可选）
 
-演示或验收前需要把测试账号、测评报告、预约、素材等业务数据清空，但保留系统内置科普文章时，执行 `ai-psy/reset_data.py`：
+演示或验收前需要把测试账号、测评报告、预约、素材等业务数据清空，但保留系统内置科普文章时，执行 `app/reset_data.py`：
 
 ```bash
-cd ~/ai-psy
+cd ~/app
 ./start_all.sh stop                  # 建议先停服务，避免清空过程中有请求写入
 ./start_all.sh reset                 # 推荐：自动激活后端环境，打印各表行数并等待 YES 确认
 ./start_all.sh reset --force         # 跳过确认，一键执行（无人值守）
@@ -129,7 +119,7 @@ cd ~/ai-psy
 - **清空**：学生/教师账号、任教班级绑定与审计日志、SCL90/视频/AI 报告、预约与可约时段、素材与 AI 方案任务、师生倾诉会话与消息、账号注销流水、教师自建文章，以及素材等非内置 RAG 切片。
 - **保留**：`articles` 表中 id 以 `seed-` 开头的系统内置文章、内置文章切片与 `source_type=knowledge` 的内置知识切片。
 - 脚本不清表结构、不重建数据库，全部删除在同一事务内完成，任一表失败自动回滚。
-- **不可恢复**：执行前建议先备份数据库（`cd ~/ai-psy/deploy && ./backup.sh`，导出文件在 `deploy/backups/`），确认数据可丢弃后再执行。
+- **不可恢复**：执行前建议先备份数据库（`cd ~/app/deploy && ./backup.sh`，导出文件在 `deploy/backups/`），确认数据可丢弃后再执行。
 - 清空后如需恢复素材 AI 召回的向量索引，可执行 `python -m flask --app run_server reindex-rag`（内置文章切片已保留，非必须）。
 
 ---
@@ -170,14 +160,14 @@ cd ~/ai-psy
 ### 4.1 随机森林（CPU 即可，数分钟）
 
 ```bash
-bash ~/ai-psy/rf/train_rf.sh
+bash ~/app/rf/train_rf.sh
 ```
 
 - 原理：规则蒸馏——用中国常模 Z 分数规则 / 情绪投票规则对合成数据打伪标签，训练 RandomForestClassifier（200 棵树，种子 42，完全可复现）
 - 可调参数：脚本顶部 `TEXT_SAMPLES`（默认 20000）/ `VIDEO_SAMPLES`（默认 30000）
 - 质量门槛：文本每因子准确率 ≥99.5%、视频 ≥95%，不达标不写模型文件（宁缺毋滥，线上自动回退规则判定）
 - 产物：`/root/autodl-fs/models/` 下 `scl90_*.joblib`×10 + `emotion_rf.joblib` + `meta.json`
-- 详细说明：`ai-psy/rf/README.md`
+- 详细说明：`app/rf/README.md`
 
 ---
 
@@ -185,19 +175,18 @@ bash ~/ai-psy/rf/train_rf.sh
 
 ```
 root-train/
-├── USER_GUIDE.md                  # 本文档（ai-psy/USER_GUIDE.md）
+├── USER_GUIDE.md                  # 本文档（app/USER_GUIDE.md）
 ├── env-deployment/                # 服务器环境配置与部署资料
 │   ├── setup_qwen_env.sh          #   一键：推理环境 + 基座
 │   ├── setup_pyfeat_env.sh        #   一键：后端环境 + 权重 + 初始化 + RF 训练
-│   ├── setup_web_env.sh           #   一键：前端环境 + Node.js 20 + 前端依赖
 │   └── 部署手册-新AutoDL实例.md    #   分步部署手册（含每步验证点）
-├── ai-psy/                        # 网站主项目（详见 ai-psy/README.md）
+├── app/                        # 网站主项目（详见 app/README.md）
 │   ├── server/                    # Flask 后端：api/ services/ models/ Agent/RAG
 │   ├── web/                       # Next.js 前端（App Router + shadcn + ECharts）
 │   ├── deploy/                    # 数据库备份脚本（backup.sh）
 │   ├── start_all.sh               # 一键 start/stop/restart/status/init：PG→模型→嵌入→网关→后端→前端
 │   ├── reset_data.py              # 一键清空业务数据（保留内置文章，演示前重置）
-│   ├── run_server.py              # 后端启动入口（默认 :6007；start_all.sh 以 API_PORT 启动、前端占 6006）
+│   ├── run_server.py              # 后端启动入口（默认 :6007；前端占 6006）
 │   ├── pyfeat_gateway.py          # py-feat 视频分析网关（:8002，视频表情分析必需）
 │   └── rf/                        # 随机森林训练与推理（rf/README.md）
 ├── autodl-fs/                     # 文件存储盘数据副本（持久）
@@ -282,13 +271,13 @@ pg_lsclusters                    # Status 应为 online
 ```
 
 **5. pip 找不到工作目录**
-说明当前目录已被删除/改名。先 `cd ~` 或 `cd ~/ai-psy`，再执行 pip；项目内执行前建议先 `pwd` 确认。
+说明当前目录已被删除/改名。先 `cd ~` 或 `cd ~/app`，再执行 pip；项目内执行前建议先 `pwd` 确认。
 
 **6. 后端依赖缺失**
 `pyfeat_env` 是按 py-feat 需求创建的，不含 Web 依赖。补装：
 ```bash
 conda activate pyfeat_env
-pip install -i https://pypi.tuna.tsinghua.edu.cn/simple -r ~/ai-psy/requirements.txt
+pip install -i https://pypi.tuna.tsinghua.edu.cn/simple -r ~/app/requirements.txt
 python -c "import sqlalchemy, flask_sqlalchemy, psycopg, pgvector, dotenv; print('deps ok')"
 ```
 `requirements.txt` 已包含 `python-dotenv`，装好后 Flask 才会自动加载 `.env`（否则会提示 "There are .env files present. Install python-dotenv"）。
@@ -300,7 +289,7 @@ conda activate qwen_env && export HF_ENDPOINT=https://hf-mirror.com
 vllm serve BAAI/bge-m3 --task embed --port 8001 --served-model-name BGE-M3 --gpu-memory-utilization 0.12
 # 另开终端验证后重跑
 curl -s http://127.0.0.1:8001/v1/models
-cd ~/ai-psy && python -m flask --app run_server reindex-rag
+cd ~/app && python -m flask --app run_server reindex-rag
 ```
 索引失败不影响系统启动，但 `rag_chunk` 为空时 Agent 的 `rag_search` 返回空结果。
 
@@ -375,7 +364,7 @@ npm config set registry https://registry.npmmirror.com
 **18. `next: Permission denied`**
 特征：`npm install` 只输出「added 2 packages」，随后 `npm run build` 报 `sh: 1: next: Permission denied`。根因是 `node_modules` 从 Windows 直接上传，Linux 下可执行位为 0，且已存在的依赖被 npm 跳过。删掉依赖重装即可：
 ```bash
-cd ~/ai-psy/web
+cd ~/app/web
 rm -rf node_modules package-lock.json .next
 npm install
 npm run build
@@ -383,7 +372,7 @@ npm run start
 ```
 应急方案（不想重装时）：`chmod -R u+x node_modules/.bin`；`npx next ...` 与 `npm run` 走的是同一个 `.bin/next`，同样会报错，等价绕法是直接调 node 执行脚本：
 ```bash
-cd ~/ai-psy/web
+cd ~/app/web
 BACKEND_URL=http://127.0.0.1:6007 node node_modules/next/dist/bin/next build
 BACKEND_URL=http://127.0.0.1:6007 node node_modules/next/dist/bin/next start -p 6006
 ```
@@ -422,14 +411,14 @@ curl -s -o /dev/null -w '6006=%{http_code}\n' http://127.0.0.1:6006   # 200 = Fl
 若 3000 确实被 node 占用，就别再用这个工具暴露前端（它抢不到该端口），改用上面的 `ssh -L`（`-L` 只在本机起监听，远程 3000 只是转发目标，不要求空闲）或 AutoDL 控制台自定义服务；若 3000 空着，说明前端进程没起，先按第 3 步「终端 5」把 Next 拉起来再试。
 
 **21. 视频分析失败：8002 Connection refused**
-`POST /api/face/analyze` 的后端链路是「Flask 6007 → py-feat 网关 8002 → 聚合指标 → 大模型生成报告」。重构时旧的 `feat_analyzer.py` 已删除，网关改由项目根目录的 `pyfeat_gateway.py` 独立进程提供，**未启动时后端必然报 8002 拒绝连接**。启动与验证：
+`POST /api/face/analyze` 的后端链路是「Flask 6006 → py-feat 网关 8002 → 聚合指标 → 大模型生成报告」。重构时旧的 `feat_analyzer.py` 已删除，网关改由项目根目录的 `pyfeat_gateway.py` 独立进程提供，**未启动时后端必然报 8002 拒绝连接**。启动与验证：
 ```bash
 conda activate pyfeat_env
-cd ~/ai-psy && python pyfeat_gateway.py      # 监听 0.0.0.0:8002，与 Flask 同环境即可
+cd ~/app && python pyfeat_gateway.py      # 监听 0.0.0.0:8002，与 Flask 同环境即可
 # 另开终端验证（返回 {"status":"ok","detector_loaded":false} 即说明进程已起）
 curl http://127.0.0.1:8002/health
 ```
-首次分析会现场加载 py-feat 权重（数十秒），之后进程内复用；检测器为 CPU 串行推理，网关用 ffmpeg 按固定 2fps 抽帧并降采样到上限 `PYFEAT_MAX_FRAMES`（默认 10 帧，约 20~30 秒）。若后端报 `Read timed out`（后端对该网关的读超时为 120 秒），说明机器偏慢，可调低 `PYFEAT_EXTRACT_FPS`（如 1）或 `PYFEAT_MAX_FRAMES` 后重启网关。若返回 `未检测到人脸`，属于视频质量问题，不是服务故障。
+首次分析会现场加载 py-feat 权重（数十秒），之后进程内复用；检测器为 CPU 串行推理，网关默认隔帧采样（`PYFEAT_SKIP_FRAMES=2`，10 秒视频约 150 帧）。若后端报 `Read timed out`（后端对该网关的读超时为 120 秒），说明机器偏慢，用 `PYFEAT_SKIP_FRAMES=4 python pyfeat_gateway.py` 重启网关即可。若返回 `未检测到人脸`，属于视频质量问题，不是服务故障。
 
 排障顺序：
 1. 先确认 8002 进程在跑（`ps aux | grep pyfeat_gateway`），再确认 `.env` 的 `PYFEAT_GATEWAY_URL` 未被改成别的地址/端口。用 6.2-22 的探活脚本可一眼看出：正常部署时 3000/6006/8000/8001 均「监听中」，只有 8002「未监听」就是本条故障。
@@ -486,11 +475,11 @@ AutoDL「自定义服务」只把容器 **6006** 暴露到公网，入口地址�
 2. 仍打不开就交换端口，让前端占用平台唯一开放的 6006。先停旧进程（`pgrep -af "next-server|run_server"` 取 PID 再 `kill`），然后：
 ```bash
 # 后端改 6007
-conda activate pyfeat_env && cd ~/ai-psy
+conda activate pyfeat_env && cd ~/app
 PORT=6007 python run_server.py
 
 # 前端重新构建并起在 6006；BACKEND_URL 会固化进产物，必须 build 时就传
-conda activate web_env && cd ~/ai-psy/web
+conda activate web_env && cd ~/app/web
 BACKEND_URL=http://127.0.0.1:6007 npx next build
 BACKEND_URL=http://127.0.0.1:6007 npx next start -p 6006
 ```
@@ -504,21 +493,21 @@ BACKEND_URL=http://127.0.0.1:6007 npx next start -p 6006
 
 一次性修好（只需执行一次）：
 ```bash
-chmod +x ~/ai-psy/start_all.sh
-sed -i 's/\r$//' ~/ai-psy/start_all.sh
-bash -n ~/ai-psy/start_all.sh          # 语法自检：无输出即通过
+chmod +x ~/app/start_all.sh
+sed -i 's/\r$//' ~/app/start_all.sh
+bash -n ~/app/start_all.sh          # 语法自检：无输出即通过
 ```
 
-处理后按 `cd ~/ai-psy && ./start_all.sh start` 使用；若仍嫌麻烦，可跳过赋权直接用 `bash ~/ai-psy/start_all.sh start`（`bash` 显式调用不需要可执行位，但 CRLF 仍必须先转）。
+处理后按 `cd ~/app && ./start_all.sh start` 使用；若仍嫌麻烦，可跳过赋权直接用 `bash ~/app/start_all.sh start`（`bash` 显式调用不需要可执行位，但 CRLF 仍必须先转）。
 
 脚本本身的两个约定要记住：
 1. **端口**：默认前端 6006、后端 6007（原因见 6.2-23）。改端口用环境变量覆盖，如 `API_PORT=6006 WEB_PORT=3000 ./start_all.sh start`；改完 `API_PORT` 后脚本会自动重建前端（`BACKEND_URL` 构建期固化），无需手工 build。
-2. **日志**：各服务输出在 `~/ai-psy/logs/{llm,embed,gateway,api,web}.log`，PID 在同目录 `*.pid`。某个服务卡在等待健康检查时，先 `tail -n 50 ~/ai-psy/logs/<服务>.log` 看真实报错，再对照本章对应条目。
+2. **日志**：各服务输出在 `~/app/logs/{llm,embed,gateway,api,web}.log`，PID 在同目录 `*.pid`。某个服务卡在等待健康检查时，先 `tail -n 50 ~/app/logs/<服务>.log` 看真实报错，再对照本章对应条目。
 
 `stop` 不会停 PostgreSQL（容器内数据库启停成本低但重连麻烦，保留可让下次 `start` 秒起）；需要彻底停止时执行 `pg_ctlcluster 16 main stop`。
 
 **25. 视频分析报 500：`No objects to concatenate`（webm 容器帧数为 0）**
-前端只显示 `无法连接视频分析服务：500 Server Error: INTERNAL SERVER ERROR`，真实原因要看网关日志（`~/ai-psy/logs/gateway.log` 或网关前台终端）：
+前端只显示 `无法连接视频分析服务：500 Server Error: INTERNAL SERVER ERROR`，真实原因要看网关日志（`~/app/logs/gateway.log` 或网关前台终端）：
 ```
 [pyfeat-gateway] Detector 加载完成
 0it [00:00, ?it/s]
@@ -553,7 +542,7 @@ for f in ['/tmp/demo.webm', '/tmp/demo.mp4']:
 部署后重启网关即可生效：
 ```bash
 pkill -f pyfeat_gateway.py
-cd ~/ai-psy && ./start_all.sh start      # 其余服务已在跑，脚本只补起网关
+cd ~/app && ./start_all.sh start      # 其余服务已在跑，脚本只补起网关
 ```
 
 验证（预期 422 而非 500，testsrc 画面里没有人脸）：
@@ -580,7 +569,7 @@ curl -s -F "video=@/tmp/demo.webm" http://127.0.0.1:8002/analyze | head -c 200
 解决：抽帧步长改为 15（默认值已在代码中生效），10 秒视频约 20 帧 ≈ 76 秒，落在 120s 超时内。另设单次分析帧数上限 `PYFEAT_MAX_FRAMES`（默认 30），网关会按视频实际总帧数再算一次步长，因此浏览器录出远超 10 秒的视频（实测出现过 1066 帧、7995 帧）也不会把耗时拖到超时。启动时日志会打印 `总帧=… 抽帧步长=… 计划帧数≈…`，可直接核对。
 
 ```bash
-cd ~/ai-psy && ./start_all.sh restart        # 脚本已透传 PYFEAT_SKIP_FRAMES=15
+cd ~/app && ./start_all.sh restart        # 脚本已透传 PYFEAT_SKIP_FRAMES=15
 # 需要临时改密度时：
 PYFEAT_SKIP_FRAMES=30 ./start_all.sh restart  # 10 帧，更快但指标更粗
 PYFEAT_SKIP_FRAMES=5  ./start_all.sh restart  # 60 帧，更细但可能超时
