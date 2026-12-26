@@ -9,6 +9,8 @@
 ![数据库](https://img.shields.io/badge/PostgreSQL-16%20%2B%20pgvector-blue)
 ![模型](https://img.shields.io/badge/LLM-DeepSeek%20%7C%20%E6%9C%AC%E6%9C%BA%20vLLM%20%7C%20BGE--M3-blueviolet)
 
+> 对照比赛「代码仓库」要求的完整说明见 [仓库说明.md](仓库说明.md)。
+
 ---
 
 ## 一、项目简介
