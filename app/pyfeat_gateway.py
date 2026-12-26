@@ -5,8 +5,10 @@
 帧级 AU 强度与表情概率，聚合为与后端 face_service 约定一致的指标结构。
 
 独立进程运行（与 Flask 分离，避免 py-feat 的 CPU 推理阻塞 Web 请求）：
-    conda activate pyfeat_env
-    cd ~/ai-psy && python pyfeat_gateway.py
+    cd app
+    .\\.venv\\Scripts\\Activate.ps1
+    $env:TORCH_HOME = "..\\models\\pyfeat\\torch_home"
+    python pyfeat_gateway.py
 
 健康检查：GET /health
 """
@@ -55,15 +57,14 @@ SMILE_AU06_THRESHOLD = 0.2
 EXTRACT_FPS = int(os.environ.get("PYFEAT_EXTRACT_FPS", "2"))
 FRAME_EXTRACT_TIMEOUT_SECONDS = 120
 
-# 单次分析帧数上限：CPU 约 1.5~3.8s/帧，AutoDL 自定义服务反向代理约 60s 会掐断连接，
-# 10 帧（约 20~30s）最稳；抽帧超出该数时均匀降采样。
+# 单次分析帧数上限：CPU 约 1.5~3.8s/帧，10 帧（约 20~30s）最稳；抽帧超出该数时均匀降采样。
 MAX_ANALYZE_FRAMES = int(os.environ.get("PYFEAT_MAX_FRAMES", "10"))
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = MAX_UPLOAD_BYTES
 
-# ---- 监测日志（便携版专用）----
-# 独立文件 gateway_monitor.log：与 启动.bat 对 stdout 的重定向文件（gateway.log）分开，
+# ---- 监测日志 ----
+# 独立文件 gateway_monitor.log：与 run\启动.bat 对 stdout 的重定向文件（gateway.log）分开，
 # 避免同一文件双句柄追加写串扰；每条带时间戳，用于排查"视频分析报错"发生在哪一段。
 _LOG_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "logs")
 os.makedirs(_LOG_DIR, exist_ok=True)

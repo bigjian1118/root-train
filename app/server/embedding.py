@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """BGE-M3 文本嵌入客户端（独立模型，不与大模型混用）。
 
-调用方式：OpenAI 兼容 /v1/embeddings（vLLM embedding / TEI / 自定义网关均可）。
+调用方式：OpenAI 兼容 /v1/embeddings（本地 BGE-M3 嵌入服务 embed_service.py，8001 端口）。
 mock 模式用确定性哈希向量，保证本地无模型时 RAG 链路可跑通。
 """
 import hashlib

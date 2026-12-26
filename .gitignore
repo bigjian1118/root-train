@@ -6,26 +6,30 @@
 # ---------- 敏感配置：绝对禁止入库 ----------
 # 含真实 DeepSeek / 火山 ASR 密钥与 SECRET_KEY
 app/.env
+deploy/server.env
 # 启动时自动生成的会话签名密钥
 app/data/
 
 # ---------- 真实业务数据（学生心理档案，隐私合规红线） ----------
-# 内置 PostgreSQL 数据目录，只随便携包线下分发，不进仓库（只忽略仓库根目录，避免误伤 app/web/public/data 题库）
+# 数据库数据目录与备份文件，不入库（只忽略仓库根目录，避免误伤 app/web/public/data 题库）
 /data/
+/backups/
+*.dump
 
-# ---------- 内置运行时与模型权重（体积大，另行分发） ----------
-# 只忽略仓库根目录，避免误伤 app/web/public/mediapipe/models 前端资源
-/runtime/
-/models/
+# ---------- 证书与归档 ----------
+run/cert/
+deploy/
+*.tar.gz
 
 # ---------- 运行时产物 ----------
 app/logs/
 app/uploads/
 app/backups/
-# HTTPS 证书与私钥由 run/make_cert.py 运行时生成
-run/cert/
+app/models/
+# 本地模型权重与运行时目录（不入库，避免误伤 app/web/public/mediapipe/models 前端资源）
+/models/
+/runtime/
 *.db
-*.dump
 
 # ---------- 依赖与构建缓存 ----------
 app/.venv/
@@ -33,3 +37,4 @@ node_modules/
 .next/
 __pycache__/
 *.pyc
+*.tsbuildinfo

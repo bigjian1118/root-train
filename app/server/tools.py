@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Agent 工具定义与执行：知识库检索、历史报告读取、报告归档、SCL-90 计分。
 
-TOOL_SCHEMAS 遵循 OpenAI function calling 规范，可直接发送给 vLLM；
+TOOL_SCHEMAS 遵循 OpenAI function calling 规范，可直接发送给 DeepSeek 对话模型 API；
 execute_tool 统一捕获异常，工具失败不打断 Agent 主流程。
 """
 import hmac
@@ -96,7 +96,7 @@ TOOL_SCHEMAS = [
 
 
 def to_openai_tools() -> list[dict]:
-    """返回可直接发送给 vLLM 的 tools 列表（浅拷贝，避免调用方改动常量）。"""
+    """返回可直接发送给 DeepSeek 对话模型 API 的 tools 列表（浅拷贝，避免调用方改动常量）。"""
     return [
         {"type": item["type"], "function": dict(item["function"])}
         for item in TOOL_SCHEMAS

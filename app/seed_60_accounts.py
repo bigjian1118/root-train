@@ -2,8 +2,8 @@
 """演示数据重建：6 名教师 + 68 名学生 + 5 个班级 + 每人 5 次双通道测评。
 
 运行方式（项目根目录）：
-    runtime\\venv\\Scripts\\python.exe app\\seed_60_accounts.py          # 交互确认
-    runtime\\venv\\Scripts\\python.exe app\\seed_60_accounts.py --force  # 跳过确认
+    .venv\\Scripts\\python.exe app\\seed_60_accounts.py          # 交互确认
+    .venv\\Scripts\\python.exe app\\seed_60_accounts.py --force  # 跳过确认
 
 说明：
   1. 本脚本会清空教师、学生、班级绑定、测评报告、跟进单、预约、倾诉等业务数据后重建；

@@ -3,7 +3,7 @@
 
 与项目环境对齐：
   - 数据库：PostgreSQL 16 + pgvector（端口 5432）
-  - 驱动：psycopg 3（requirements.txt 已含，装在 API_ENV 对应 conda 环境）
+  - 驱动：psycopg 3（requirements.txt 已含，安装在后端虚拟环境 app/.venv）
   - 连接配置：优先读环境变量 DATABASE_URL（与 server/config.py 同源），
     未设置时回退项目默认 postgresql+psycopg://psy:psy@127.0.0.1:5432/psy
 

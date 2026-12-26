@@ -14,7 +14,7 @@
 标签：0 正常 / 1 轻度 / 2 中度 / 3 重度 / 4 极重
 
 运行：
-    python -m rf.train_text            # 在 ai-psy 目录下
+    python -m rf.train_text            # 在 app 目录下
 产物：
     {RF_MODEL_DIR}/scl90_{因子名}.joblib × 10 + meta.json
 """

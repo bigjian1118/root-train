@@ -2,8 +2,8 @@
 """全量测试数据填充脚本（可重复执行，不改动任何表结构与业务代码）。
 
 运行方式（项目根目录）：
-    runtime\\venv\\Scripts\\python.exe app\\seed_test_data.py          # 交互确认
-    runtime\\venv\\Scripts\\python.exe app\\seed_test_data.py --force  # 跳过确认
+    .venv\\Scripts\\python.exe app\\seed_test_data.py          # 交互确认
+    .venv\\Scripts\\python.exe app\\seed_test_data.py --force  # 跳过确认
 
 注意：本脚本为 20 人精简测试数据；完整演示数据（6 教师 / 68 学生 / 5 班级）请用 seed_60_accounts.py。
 

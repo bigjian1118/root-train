@@ -2,7 +2,7 @@
 
 // 端侧实时表情分析（MediaPipe FaceLandmarker + blendshapes）：
 // 视频帧全程留在浏览器内推理，不产生任何网络请求，与后端 py-feat 精算构成端云双通道。
-// 资源本地化在 public/mediapipe/（便携离线要求，禁用 CDN）。
+// 资源本地化在 public/mediapipe/（本地离线要求，禁用 CDN）。
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { FaceLandmarker, FaceLandmarkerResult } from '@mediapipe/tasks-vision';

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""OpenAI 兼容大模型客户端：vLLM 为主，远程 API 为备选，mock 兜底。
+"""OpenAI 兼容大模型客户端：远程 DeepSeek 对话模型 API 为唯一文本生成引擎，mock 兜底。
 
 区别：这里只负责「文本生成」，嵌入由 embedding.py 独立调用 BGE-M3，两者不混用。
 """
@@ -33,17 +33,11 @@ def strip_think(text: str) -> str:
 
 
 def _provider() -> dict:
-    """按 LLM_PROVIDER 选择连接参数（vllm / remote / mock）。"""
-    if Config.LLM_PROVIDER == "remote":
-        return {
-            "base_url": Config.REMOTE_BASE_URL,
-            "api_key": Config.REMOTE_API_KEY,
-            "model": Config.REMOTE_MODEL,
-        }
+    """返回远程 DeepSeek 连接参数（LLM_PROVIDER=mock 时由调用方提前短路）。"""
     return {
-        "base_url": Config.VLLM_BASE_URL,
-        "api_key": Config.VLLM_API_KEY,
-        "model": Config.LLM_MODEL,
+        "base_url": Config.REMOTE_BASE_URL,
+        "api_key": Config.REMOTE_API_KEY,
+        "model": Config.REMOTE_MODEL,
     }
 
 
@@ -61,7 +55,7 @@ def _endpoint() -> str:
 def _apply_extra_params(payload: dict) -> dict:
     """按配置注入 DeepSeek 扩展参数（官方示例 extra_body 即 HTTP 顶层 JSON 字段）。
 
-    默认两项为空不注入，vLLM 等其他 provider 行为完全不变。
+    默认两项为空不注入，未配置时保持原有请求载荷不变。
     """
     if Config.LLM_THINKING:
         payload["thinking"] = {"type": Config.LLM_THINKING}
@@ -121,7 +115,7 @@ def chat_stream_with_tools(messages: list, tools: list | None = None,
     yield 两种事件：
       ("delta", str)        正文增量，可直接下发给前端
       ("tool_calls", list)  流结束时聚合出的完整工具调用列表
-    vLLM / OpenAI 兼容接口在 stream=true 下会把工具参数拆成多个分片，
+    OpenAI 兼容接口在 stream=true 下会把工具参数拆成多个分片，
     这里按 index 聚合，保证 Agent 能边生成正文边处理工具调用。
     """
     if Config.LLM_PROVIDER == "mock":

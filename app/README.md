@@ -6,77 +6,52 @@
 ![版本](https://img.shields.io/badge/version-v4.2-informational)
 ![前端](https://img.shields.io/badge/Next.js-14-black)
 ![后端](https://img.shields.io/badge/Flask-3.0%20%2B%20SQLAlchemy%202.0-green)
-![数据库](https://img.shields.io/badge/PostgreSQL-16%20%2B%20pgvector-blue)
-![模型](https://img.shields.io/badge/LLM-DeepSeek%20%7C%20%E6%9C%AC%E6%9C%BA%20vLLM%20%7C%20BGE--M3-blueviolet)
+![数据库](https://img.shields.io/badge/PostgreSQL-16.13%20%2B%20pgvector%200.2.5-blue)
+![模型](https://img.shields.io/badge/LLM-DeepSeek%20API%20%7C%20BGE--M3%20%7C%20py--feat-blueviolet)
 
 ---
 
-## 🚀 快速启动
-
-便携包已内置 PostgreSQL 数据目录、Python 虚拟环境、Node 运行时与模型权重，无需安装依赖，也无需初始化数据库。
-
-> 仓库说明：GitHub 仓库只包含 `app/` 与 `run/`，不含 `runtime/`、`models/`、`data/` 与 `app/.env`（完整便携包另行分发）。
-
-1. 首次使用与日常启动均双击 `run/启动.bat`（完整便携包根目录的 `启动.bat` 为环境检查入口，仅检查执行 `启动.bat /check`）。
-2. 等待窗口提示 `[OK] All services started`，浏览器访问 <http://localhost:6006>。
-3. 结束使用时双击 `run/停止.bat`。
-
-> 分发提醒：`app/.env` 含真实大模型/ASR 密钥与本机 `SECRET_KEY`，发给他人前请用 `app/.env.example` 重新生成，勿直接外传。
-
-| 服务 | 端口 | 说明 |
-|---|---|---|
-| PostgreSQL | 5432 | 业务库，数据在 `data/pgdata` |
-| BGE-M3 嵌入服务 | 8001 | RAG 检索、AI 素材，后台加载 |
-| py-feat 网关 | 8002 | 视频面部分析，后台加载 |
-| Flask API | 6007 | 后端接口 |
-| Next.js 前端 | 6006 | 主入口 |
-| HTTPS 代理 | 8443 | 局域网摄像头访问 |
-
-模型服务在后台加载，首次 AI 素材生成或视频分析可能需要 1~5 分钟；前端与常规测评不受影响。运行日志写入 `app/logs/`，可随时删除，不影响业务数据。
-
----
-
-## 📌 项目简介
+## 项目简介
 
 校园心理健康工作长期存在三个瓶颈：**普查效率低**、**隐性情绪问题识别滞后**、**专业量表结果难以转译为可执行建议**。
 
 本系统以「双通道采集 + Agent 智能分析」为核心：
 
-1. **文本量表通道**：SCL-90 在线测评（三人群场景化题库），后端完成标准化计分、危机条目判定与随机森林辅助分级；
-2. **视频状态通道**：学生录制 5 秒面部视频，经 py-feat 网关提取面部动作单元与情绪概率，形成通俗化状态报告；
-3. **Agent 智能层**：大模型（默认远程 DeepSeek，可切换本机 vLLM / Qwen2.5-7B-Instruct）自主调度 4 个工具，结合 BGE-M3 + pgvector 知识检索生成回答，SSE 流式推送前端；
+1. **文本量表通道**：SCL-90 在线测评（学生/教师/家长三人群场景化题库），后端完成标准化计分、因子聚合、Z 分数分级、危机条目判定与随机森林辅助分级；
+2. **视频状态通道**：学生录制 10 秒面部视频，浏览器端 MediaPipe FaceLandmarker 本地实时推理（约 10fps，预览帧不上传），提交后由本地 py-feat 0.6.1 网关（8002 端口）逐帧分析，输出八组面部动作单元强度与情绪概率，形成通俗化状态报告；
+3. **Agent 智能层**：大模型统一调用远程 DeepSeek 对话模型 API（OpenAI 兼容接口），自主调度 4 个工具（`rag_search` / `calculate_score` / `get_student_report` / `save_student_report`），结合本地 BGE-M3 嵌入服务（CPU，8001 端口，1024 维）+ PostgreSQL pgvector 知识检索生成回答，SSE 流式推送前端；
 4. **教师端**：班级测评总览（KPI 下钻、较上次对比、未测名单导出与提醒）、风险预警、AI 干预建议、教师跟进效果复盘、咨询预约、师生私密倾诉、科普文章与素材库，形成「筛查预警 → 干预跟进 → 效果复盘」闭环。
 
 ---
 
-## 🏗️ 架构说明
+## 架构说明
 
 ### 分层结构
 
 ```
 ┌──────────────────────────────────────────────────────────────┐
-│ 前端层  Next.js 14 + React 18 + TypeScript                   │
-│   shadcn/ui ｜ TanStack Query ｜ Zustand ｜ ECharts / 自绘 SVG  │
-│   班级报告工作台 ｜ 教师跟进效果图表 ｜ 统一返回按钮 BackButton  │
-│   EventSource ← /api/chat/stream（SSE 打字机）                │
+│ 前端层  Next.js 14 + React 18 + TypeScript（:6006）            │
+│   TailwindCSS ｜ TanStack Query ｜ Zustand ｜ ECharts / SVG    │
+│   MediaPipe FaceLandmarker 端侧实时表情推理（本地 WASM/模型）   │
+│   EventSource ← /api/chat/stream（SSE 打字机）                 │
 └──────────────────────────┬───────────────────────────────────┘
                            │ HTTP / SSE（Next rewrites 同源代理）
 ┌──────────────────────────▼───────────────────────────────────┐
-│ 后端层  Flask 3 + SQLAlchemy 2.0（server/ 包）                 │
+│ 后端层  Python 3.12 + Flask 3 + SQLAlchemy 2.0（:6007）         │
 │   api/        鉴权、测评、报告、教师、聊天、预约、私信、素材、    │
-│               账号注销                                          │
+│               账号注销、安全兜底、语音识别                        │
 │   agent.py    手写 Agent 调度循环（非 LangGraph）              │
-│   tools.py    rag_search / get_user_report / save_report /    │
-│               calculate_score                                │
-│   services/   rag_service、face_service、deletion_service（注销  │
-│               即时执行）                                         │
+│   tools.py    rag_search / get_student_report /               │
+│               save_student_report / calculate_score           │
+│   services/   rag_service、face_service、deletion_service 等   │
 └───────┬───────────────────────────────────┬──────────────────┘
         │ SQLAlchemy 2.0                    │ OpenAI 兼容协议
 ┌───────▼──────────────────────┐  ┌─────────▼───────────────────┐
-│ 数据库层 PostgreSQL 16        │  │ AI 推理层                   │
-│   pgvector 扩展               │  │  远程 DeepSeek（默认）       │
-│   业务表 + rag_chunk 向量表    │  │  或本机 vLLM :8000（可选）   │
-│   pg_dump 可整库备份           │  │  独立嵌入服务 :8001 BGE-M3   │
+│ 数据库层 PostgreSQL 16.13     │  │ AI 服务层（本机 + 远程）      │
+│   pgvector 0.2.5 扩展         │  │  DeepSeek 对话模型 API（远程） │
+│   业务表 + rag_chunk 向量表    │  │  BGE-M3 本地嵌入服务 :8001    │
+│   HNSW 余弦索引               │  │  py-feat 本地网关 :8002       │
+│   pg_dump 可整库备份           │  │  火山引擎豆包语音 ASR（可选）  │
 └──────────────────────────────┘  └─────────────────────────────┘
 ```
 
@@ -87,7 +62,7 @@
   → GET /api/chat/stream?scenario&content&history
   → Agent 决策轮（大模型非流式，自主决定是否调用工具）
       ├─ rag_search：文本 → BGE-M3 embed → pgvector 余弦检索 → 返回片段
-      ├─ get_user_report / save_report / calculate_score：SQLAlchemy 读写 PostgreSQL
+      ├─ get_student_report / save_student_report / calculate_score：SQLAlchemy 读写 PostgreSQL
       └─ 工具结果回填 messages，进入下一轮
   → 最终回答大模型流式生成
   → SSE：meta / tool_call / tool_result / delta / done
@@ -98,70 +73,76 @@
 
 - **RAG 与 Agent 是流程，不是模型**；BGE-M3（向量化）与大模型（生成）是两个独立服务，分别调用、互不混用；
 - **Agent 循环手写**：决策轮 + 工具执行 + 结果回填，最多 `AGENT_MAX_TOOL_ROUNDS`（默认 4）轮，便于答辩讲解；
-- **模型权重不进镜像**：BGE-M3 权重置于宿主机 `models/`，以只读 volume 挂载；
-- **远程优先**：`.env` 默认 `LLM_PROVIDER=remote` 调用 DeepSeek；需要完全离线时可切换 `vllm` 并自行部署本机模型；
+- **本地仅两个模型**：嵌入模型 BGE-M3（CPU，8001）与视频分析 py-feat 0.6.1（CPU，8002），权重置于仓库根目录 `models/`（不入库，需下载）；
+- **大模型统一走 API**：文本生成全部调用远程 DeepSeek 对话模型 API，无本地 GPU 依赖；离线演示可设 `LLM_PROVIDER=mock`；
 - **接口契约不变**：所有 `/api/*` 路径、请求/响应字段与旧版保持一致，前端已统一类型定义。
 
 ---
 
-## 🛠️ 技术栈
+## 技术栈
 
 | 层 | 组件 |
 |---|---|
-| 前端 | Next.js 14（App Router）、React 18、TypeScript、Tailwind CSS、shadcn/ui 风格组件、TanStack Query v5、Zustand、ECharts 5 |
-| 后端 | Python 3.11、Flask 3、SQLAlchemy 2.0、Flask-SQLAlchemy、psycopg3、pgvector |
-| 数据库 | PostgreSQL 16 + pgvector（业务数据与向量同库，HNSW 余弦索引） |
-| 推理 | 大模型：远程 DeepSeek（默认，支持 function calling）或本机 vLLM；嵌入：BGE-M3（1024 维） |
-| 算法 | scikit-learn 随机森林（因子严重程度 / 视频主导情绪，模型为主、规则兜底）、py-feat 表情分析网关 |
-| 部署 | 便携包进程直启（PostgreSQL + BGE-M3 嵌入服务 + py-feat 网关 + Flask + Next） |
+| 前端 | Next.js 14（App Router）、React 18、TypeScript 5、TailwindCSS 3、TanStack Query 5、Zustand 4、ECharts 5；端侧 MediaPipe FaceLandmarker 本地推理 |
+| 后端 | Python 3.12、Flask 3、SQLAlchemy 2.0、Flask-SQLAlchemy、psycopg 3.2 |
+| 数据库 | PostgreSQL 16.13 + pgvector 0.2.5（业务数据与向量同库，HNSW 余弦索引） |
+| 大模型 | DeepSeek 对话模型 API（远程调用，OpenAI 兼容接口，唯一文本生成引擎；支持 mock 离线演示） |
+| 嵌入与检索 | 本地 BGE-M3 服务（CPU，8001 端口，1024 维）+ jieba 关键词双路召回、RRF 融合 |
+| 视频分析 | 本地 py-feat 0.6.1 网关（8002 端口，torch、imageio-ffmpeg）+ MediaPipe 端侧实时六类表情识别 |
+| 语音 | 火山引擎豆包语音录音文件识别（5MB 与 60 秒上限；可选，未配密钥自动隐藏入口） |
+| 算法 | scikit-learn 随机森林（因子严重程度 / 视频主导情绪，模型为主、规则兜底） |
+| 部署 | Windows 10/11（64 位）单机部署：Python 3.12 虚拟环境 + Node.js 20+ + PostgreSQL 16.13（pgvector 0.2.5），各服务以本机进程方式运行 |
 
 ---
 
-## 📂 目录结构
+## 目录结构
 
 ```
 app/
-├── server/                      # 新后端（Flask 应用工厂 + SQLAlchemy 2.0）
+├── server/                      # Flask 后端（Flask 应用工厂 + SQLAlchemy 2.0）
 │   ├── __init__.py              # create_app：注册蓝图、建表、健康检查、CLI
-│   ├── config.py                # 环境变量配置（DB / vLLM / 嵌入 / RAG / Agent）
+│   ├── config.py                # 环境变量配置（数据库 / 大模型 / 嵌入 / 视频 / RAG / Agent）
 │   ├── extensions.py            # db = SQLAlchemy()
-│   ├── models.py                # 18 张业务表 + rag_chunk(pgvector)
+│   ├── models.py                # 业务表 + rag_chunk(pgvector)
 │   ├── security.py              # PBKDF2、session、角色守卫、ID 生成
 │   ├── scoring.py               # SCL-90 计分 + 常模分级 + RF 混合分级
 │   ├── prompt.py                # 三人群提示词、报告/干预/Agent 提示词
-│   ├── llm.py                   # OpenAI 兼容客户端（vLLM / 远程 / mock）
+│   ├── llm.py                   # 远程 DeepSeek OpenAI 兼容客户端（mock 兜底）
 │   ├── embedding.py             # BGE-M3 嵌入客户端（独立模型）
 │   ├── sse.py                   # SSE 事件封装
 │   ├── agent.py                 # 手写 Agent 调度循环
 │   ├── tools.py                 # 4 个工具函数 + OpenAI function schema
 │   ├── api/                     # 蓝图：auth / config / test / report / teacher
 │   │                            #       chat / article / appointment / message
-│   │                            #       material / face / safety / voice
-│   │                            #       account(注销)
+│   │                            #       material / face / safety / voice / account
 │   └── services/
 │       ├── rag_service.py       # 切条、索引、pgvector 检索、全量重建
 │       ├── knowledge_seed.py    # 内置科普/危机指引知识条目
-│       ├── face_service.py      # py-feat 网关调用（mock 兜底）
-│       ├── deletion_service.py  # 账号注销：冷静期/撤销/到期执行/扫描线程
+│       ├── face_service.py      # 视频分析通道（pyfeat 本地网关 / mock）
+│       ├── deletion_service.py  # 账号注销：即时永久注销与审计留痕
 │       └── article_seed.py      # 文章种子数据
 ├── web/                         # Next.js 前端（浅蓝+青绿玻璃拟态设计体系）
-│   ├── app/                     # 28 个路由页面（学生端 / 教师端 / 注册结果页）
-│   ├── components/ui/           # shadcn 风格基础组件
-│   ├── components/business/     # AppShell、AuthGuard、BackButton、班级工作台、
-│   │                            # 教师跟进图表、ECharts、报告面板等
-│   ├── lib/                     # api.ts、types.ts、scoring.ts、follow-up.ts、
-│   │                            # question-bank.ts
+│   ├── app/                     # 学生端 / 教师端 / 注册结果页路由
+│   ├── components/ui/           # 基础 UI 组件
+│   ├── components/business/     # AppShell、AuthGuard、BackButton、班级工作台、报告面板等
+│   ├── lib/                     # api.ts、types.ts、scoring.ts、follow-up.ts、question-bank.ts
 │   ├── store/use-auth-store.ts  # Zustand 登录态
-│   └── public/data/             # 三人群 SCL-90 题库 JSON
-├── run_server.py                # Flask 启动入口（默认 :6007；前端占 6006）
-├── requirements.txt
-├── .env.example
-└── rf/                          # 随机森林：训练脚本、推理封装、规则兜底
+│   └── public/                  # 三人群 SCL-90 题库、MediaPipe WASM 与 face_landmarker.task 模型
+├── rf/                          # 随机森林：训练脚本、推理封装、规则兜底
+├── embed_service.py             # 本地 BGE-M3 嵌入服务（:8001）
+├── pyfeat_gateway.py            # py-feat 视频分析网关（:8002）
+├── run_server.py                # Flask 启动入口（:6007）
+├── reset_data.py                # 清空业务数据（保留内置文章，演示前重置）
+├── mcp_client_config.example.json  # MCP 客户端接入示例
+├── requirements.txt             # 后端依赖清单
+├── .env.example                 # 后端环境变量模板
+├── README.md                    # 本文件（系统详细说明）
+└── USER_GUIDE.md                # 部署、使用与模型训练指南
 ```
 
 ---
 
-## 🔌 核心接口清单
+## 核心接口清单
 
 > 全部接口均为 `/api/*`，除登录/注册外要求登录态（Cookie session）；教师/学生角色由后端守卫。
 
@@ -206,7 +187,6 @@ app/
 | GET | `/api/chat/stream?scenario=&content=&history=` | **SSE**（EventSource 专用），事件 `meta/tool_call/tool_result/delta/done/error` |
 | POST | `/api/chat/stream` | **SSE**（fetch 流式客户端） |
 | POST | `/api/chat` | 兼容旧契约，一次性返回 `{reply}` |
-| POST | `/api/teacher/...` | 教师端管理接口（见下） |
 
 ### 业务管理
 
@@ -243,9 +223,9 @@ app/
 
 ---
 
-## 🗄️ 数据库表结构
+## 数据库表结构
 
-PostgreSQL 16，启动时自动 `CREATE EXTENSION vector` 并 `db.create_all()`。
+PostgreSQL 16.13，启动时自动 `CREATE EXTENSION vector` 并 `db.create_all()`。
 
 | 表 | 主键 | 关键字段 |
 |---|---|---|
@@ -270,77 +250,89 @@ PostgreSQL 16，启动时自动 `CREATE EXTENSION vector` 并 `db.create_all()`�
 
 ---
 
-## 🚀 快速开始
+## 部署与运行
 
-### 方式一：服务器部署（手工分解，答辩讲解用）
+完整从零部署步骤（安装 Python 3.12、Node.js 20+、PostgreSQL 16.13 + pgvector 0.2.5，创建虚拟环境、下载本地模型、配置环境变量、依次启动各服务）见仓库根目录 `README.md` 第三章，以及 `app/USER_GUIDE.md`。
 
-需要逐个进程演示时，每个服务各开一个终端：
+### 服务端口速查
 
-| 服务 | 命令 |
-|---|---|
-| PostgreSQL | `pg_ctlcluster 16 main start` |
-| 大模型 | 默认走远程 DeepSeek，无需本地进程；离线演示时可 `conda activate qwen_env && vllm serve /root/autodl-tmp/Qwen2.5-7B-Instruct --port 8000 --served-model-name Qwen2.5-7B-Instruct --gpu-memory-utilization 0.85` 并设 `LLM_PROVIDER=vllm` |
-| BGE-M3 | `vllm serve BAAI/bge-m3 --task embed --port 8001 --gpu-memory-utilization 0.1` |
-| py-feat 网关 | `conda activate pyfeat_env && cd app && python pyfeat_gateway.py` |
-| Flask 后端 | `conda activate pyfeat_env && cd app && PORT=6007 python run_server.py` |
-| Next 前端 | `conda activate web_env && cd app/web && BACKEND_URL=http://127.0.0.1:6007 node node_modules/next/dist/bin/next build && BACKEND_URL=http://127.0.0.1:6007 node node_modules/next/dist/bin/next start -p 6006` |
+| 服务 | 端口 | 说明 |
+|---|---|---|
+| PostgreSQL + pgvector | 5432 | 业务库与向量库 |
+| BGE-M3 嵌入服务 | 8001 | `python embed_service.py`，本地 CPU 推理 |
+| py-feat 网关 | 8002 | `python pyfeat_gateway.py`，本地 CPU 推理 |
+| Flask 后端 | 6007 | `python run_server.py` |
+| Next.js 前端 | 6006 | `npx next start -p 6006` |
+| HTTPS 代理（可选） | 8443 | 局域网摄像头访问，`run/https_proxy.js` |
 
-嵌入服务不可用时后端自动回退本地确定性向量（不阻断启动，检索质量下降）。`BACKEND_URL` 在 `next build` 时固化进产物，改了后端端口必须重新 build。
+### 本地开发（mock 模式）
 
-### 方式二：本地开发（无 GPU，mock 模式）
-
-```bash
-# 后端
-python -m venv .venv && . .venv/Scripts/activate      # Windows
-pip install -r requirements.txt
-export LLM_PROVIDER=mock            # PowerShell: $env:LLM_PROVIDER="mock"
-export DATABASE_URL=postgresql+psycopg://psy:psy@127.0.0.1:5432/psy
+```powershell
+# 后端（在 app 目录下）
+.\.venv\Scripts\Activate.ps1
+$env:LLM_PROVIDER = "mock"
 python run_server.py                # :6007
 
-# 前端
-cd web && npm install && npm run dev # :3000
+# 前端（另开终端，在 app\web 目录下）
+npm install
+$env:BACKEND_URL = "http://127.0.0.1:6007"
+npm run dev                         # :3000
 ```
 
-首次索引知识库：
+首次部署后建立知识库向量索引（需 BGE-M3 嵌入服务已启动）：
 
-```bash
+```powershell
+cd app
+.\.venv\Scripts\Activate.ps1
 flask --app server reindex-rag
 ```
 
 ### 全库备份（业务数据 + 向量）
 
-```bash
-PGPASSWORD=psy pg_dump -h 127.0.0.1 -U psy -d psy -Fc > psy_$(date +%Y%m%d_%H%M%S).dump
-PGPASSWORD=psy pg_restore -h 127.0.0.1 -U psy -d psy --clean --if-exists < psy_xxx.dump
+```powershell
+pg_dump -h 127.0.0.1 -U psy -d psy -Fc -f "psy_$(Get-Date -Format yyyyMMdd_HHmmss).dump"
+pg_restore -h 127.0.0.1 -U psy -d psy --clean --if-exists "psy_xxx.dump"
 ```
 
 ---
 
-## ⚙️ 配置说明（.env）
+## 配置说明（app/.env）
+
+复制 `app/.env.example` 为 `app/.env` 后填写实际配置（`app/.env` 已被 `.gitignore` 排除，不入库）。
 
 | 变量 | 默认 | 说明 |
 |---|---|---|
 | `DATABASE_URL` | `postgresql+psycopg://psy:psy@127.0.0.1:5432/psy` | 数据库连接 |
-| `LLM_PROVIDER` | `vllm`（便携版 .env 为 `remote`） | `vllm` / `remote` / `mock` |
-| `VLLM_BASE_URL` / `LLM_MODEL` | `http://127.0.0.1:8000/v1` / `Qwen2.5-7B-Instruct` | 本机 vLLM 模型（可选） |
-| `REMOTE_BASE_URL` / `REMOTE_API_KEY` / `REMOTE_MODEL` | — | 远程 OpenAI 兼容 API（便携版默认 DeepSeek） |
-| `EMBEDDING_BASE_URL` / `EMBEDDING_MODEL` / `EMBEDDING_DIM` | `http://127.0.0.1:8001/v1` / `BGE-M3` / `1024` | 嵌入模型（独立） |
-| `RAG_TOP_K` / `RAG_CHUNK_SIZE` / `RAG_CHUNK_OVERLAP` | `3` / `400` / `60` | 检索与切条参数 |
+| `HOST` / `PORT` | `127.0.0.1` / `6007` | Flask API 监听地址与端口 |
+| `LLM_PROVIDER` | `remote` | `remote`（DeepSeek API）/ `mock`（离线演示） |
+| `REMOTE_BASE_URL` / `REMOTE_MODEL` | `https://api.deepseek.com/v1` / `deepseek-chat` | DeepSeek 对话模型 API 地址与模型名 |
+| `REMOTE_API_KEY` | 空 | DeepSeek API 密钥（AI 聊天/报告解读必需） |
+| `LLM_TEMPERATURE` / `LLM_MAX_TOKENS` | `0.5` / `2048` | 生成参数 |
+| `LLM_THINKING` / `LLM_REASONING_EFFORT` | `disabled` / `medium` | DeepSeek 思考模式与推理强度（可选） |
+| `AI_ENABLED` | `1` | AI 功能总开关 |
+| `EMBEDDING_BASE_URL` / `EMBEDDING_MODEL` / `EMBEDDING_DIM` | `http://127.0.0.1:8001/v1` / `BGE-M3` / `1024` | 本地 BGE-M3 嵌入服务（CPU，1024 维） |
+| `EMBEDDING_API_KEY` / `EMBEDDING_TIMEOUT` | `EMPTY` / `60` | 嵌入服务鉴权占位与超时 |
+| `PYFEAT_GATEWAY_URL` | `http://127.0.0.1:8002` | 本地 py-feat 视频分析网关 |
+| `UPLOAD_DIR` | `uploads` | 视频临时目录（相对 `app` 目录，分析后立即删除） |
+| `VOLC_ASR_API_KEY` / `VOLC_ASR_APP_KEY` / `VOLC_ASR_ACCESS_KEY` | 空 | 火山引擎豆包语音录音文件识别密钥（可选，二选一） |
+| `ASR_*` | 见 `.env.example` | 语音识别接口地址、超时与 5MB / 60 秒上限 |
+| `SECRET_KEY` | 空（自动生成并落盘 `app/data/.secret_key`） | 会话签名密钥 |
+| `SESSION_COOKIE_SECURE` | `0` | 本地 `http` 设 `0`；启用 HTTPS 后设 `1` |
+| `MCP_ACCESS_TOKEN` | 空 | MCP 报告工具访问令牌（可选） |
+| `RAG_AUTO_INDEX` / `RAG_TOP_K` / `RAG_CHUNK_SIZE` / `RAG_CHUNK_OVERLAP` | `1` / `3` / `400` / `60` | 启动自动索引开关与检索切条参数 |
 | `AGENT_MAX_TOOL_ROUNDS` | `4` | Agent 最大工具轮次 |
-| `PYFEAT_GATEWAY_URL` | `http://127.0.0.1:8002` | 视频表情分析网关 |
-| `UPLOAD_DIR` | `/data/uploads` | 视频临时目录（分析后立即删除） |
 | `ACCOUNT_PREFIX` / `ACCOUNT_DIGITS` | 空 / `8` | 注册自动分配账号的前缀与位数 |
-| `MATERIAL_AI_DAILY_LIMIT` / `MATERIAL_AI_WORKER` | `30` / `1` | 素材 AI 单日生成上限 / 生成工作线程开关 |
+| `MAX_TEACHER_CLASSES` | `0` | 教师可绑定班级数上限（0 不限制） |
 
 ---
 
-## 🧠 Agent 与 RAG 说明
+## Agent 与 RAG 说明
 
 | 工具 | 作用 | 依赖 |
 |---|---|---|
 | `rag_search(query, top_k)` | 知识库向量检索 | BGE-M3 + pgvector |
-| `get_user_report()` | 查询当前用户最新测评 / 视频 / AI 报告摘要 | SQLAlchemy |
-| `save_report(report_type, content, ...)` | 保存 AI 生成报告 | SQLAlchemy |
+| `get_student_report()` | 查询当前用户最新测评 / 视频 / AI 报告摘要 | SQLAlchemy |
+| `save_student_report(report_type, content, ...)` | 保存 AI 生成报告 | SQLAlchemy |
 | `calculate_score(answers)` | SCL-90 计分 + 危机判定 + RF 分级 | scoring.py |
 
 - 决策轮采用**非流式** function calling，确定工具调用后执行并回填；
@@ -350,17 +342,19 @@ PGPASSWORD=psy pg_restore -h 127.0.0.1 -U psy -d psy --clean --if-exists < psy_x
 
 ---
 
-## 🔒 隐私与安全
+## 隐私与安全
 
-- 视频仅用于瞬时分析，落盘后分析结束 `finally` 删除；数据库只存聚合指标与生成报告；
+- 视频仅用于瞬时分析：浏览器端 MediaPipe 实时推理只在本地处理、不上传预览帧；原始视频仅作为后端 py-feat 精算的临时数据，分析结束 `finally` 删除源文件与抽帧临时目录；数据库只存聚合指标与生成报告；
+- 调用 DeepSeek 接口时仅发送最小必要文本化上下文，不传输原始视频、人脸帧与音频；向量检索与业务数据均在本机完成；
+- 语音识别音频仅在内存中转发不落盘；未配置密钥时语音功能自动隐藏；
 - AI 报告与对话均附「仅供参考、不能替代专业诊断」免责声明，出现危机条目时展示援助热线；
 - 学生数据仅本人与所任班级教师可见；所有接口服务端校验角色与会话归属；
-- 教师跟进单、未测提醒仅教师本人可见；`/api/teacher/follow-ups` 按任教班级过滤，跨班查询返回 403，不返回其他班级学生信息；
-- **账号注销合规**：即时永久注销（确认文案+密码双重校验，无冷静期、不可撤销）；交互数据删除，测评报告去标识化留存（校园心理档案要求），注销流水号 + IP + 校验方式可审计；
+- 教师跟进单、未测提醒仅教师本人可见；`/api/teacher/follow-ups` 按任教班级过滤，跨班查询返回 403；
+- **账号注销合规**：即时永久注销（确认文案+密码双重校验，无冷静期、不可撤销）；交互数据删除，测评报告去标识化留存（校园心理档案要求），注销流水号 + IP + 校验方式可审计。
 
 ---
 
-## 📝 更新日志
+## 更新日志
 
 ### v4.2（教师端数据闭环与体验统一）
 
@@ -381,9 +375,9 @@ PGPASSWORD=psy pg_restore -h 127.0.0.1 -U psy -d psy --clean --if-exists < psy_x
 
 - 前端由原生 HTML/JS 重写为 Next.js 14 + TypeScript + shadcn/ui + TanStack Query + Zustand + ECharts，接入 SSE 打字机对话；
 - 后端由单文件 Flask + SQLite 重构为 Flask 应用工厂 + SQLAlchemy 2.0 分层包（api / services / tools / agent）；
-- 数据库迁移至 PostgreSQL 16 + pgvector，新增 `rag_chunk` 向量表与 HNSW 索引，支持 `pg_dump` 整库备份；
+- 数据库迁移至 PostgreSQL 16.13 + pgvector 0.2.5，新增 `rag_chunk` 向量表与 HNSW 索引，支持 `pg_dump` 整库备份；
 - 新增手写 Agent 调度循环与 4 个工具，新增 BGE-M3 独立嵌入服务与 RAG 检索；
-- 部署改为服务器进程直启（PostgreSQL + vLLM + 嵌入服务 + Flask + Next），暂不提供容器编排，模型权重放宿主机，支持远程 OpenAI 兼容 API 备选。
+- 部署改为 Windows 单机进程直启（PostgreSQL + 本地 BGE-M3 + 本地 py-feat + Flask + Next），大模型统一调用远程 DeepSeek 对话模型 API。
 
 ### v3.1（历史版本）
 

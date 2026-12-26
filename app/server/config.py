@@ -1,12 +1,13 @@
 # -*- coding: utf-8 -*-
-"""服务端配置：全部通过环境变量注入，直接读取 ai-psy/.env 或系统环境。
+"""服务端配置：全部通过环境变量注入，直接读取 app/.env 或系统环境。
 
-说明：模型权重常驻宿主机磁盘，服务通过 vLLM 端口访问，进程本身不加载大权重。
+说明：文本生成统一调用远程 DeepSeek 对话模型 API（OpenAI 兼容接口）；
+本地仅运行 BGE-M3 嵌入服务与 py-feat 视频分析网关，进程本身不加载大模型权重。
 """
 import os
 import secrets
 
-# 视为「已公开」的历史默认值：便携版整包分发，任何硬编码密钥都可被用来伪造 session
+# 视为「已公开」的历史默认值：公开仓库分发时，任何硬编码密钥都可被用来伪造 session
 _INSECURE_SECRET_KEYS = {
     "",
     "xinqing-dev-secret-key-change-in-prod",
@@ -71,49 +72,48 @@ class Config:
     # pgvector 向量维度，必须与嵌入模型输出一致（BGE-M3=1024）
     EMBEDDING_DIM = int(os.environ.get("EMBEDDING_DIM", "1024"))
 
-    # ---------- vLLM / OpenAI 兼容主模型 ----------
-    VLLM_BASE_URL = os.environ.get("VLLM_BASE_URL", "http://127.0.0.1:8000/v1")
-    VLLM_API_KEY = os.environ.get("VLLM_API_KEY", "EMPTY")
-    LLM_MODEL = os.environ.get("LLM_MODEL", "Qwen2.5-7B-Instruct")
+    # ---------- 大模型：远程 DeepSeek 对话模型 API（OpenAI 兼容接口） ----------
     LLM_TEMPERATURE = float(os.environ.get("LLM_TEMPERATURE", "0.5"))
     LLM_MAX_TOKENS = int(os.environ.get("LLM_MAX_TOKENS", "2048"))
     LLM_TIMEOUT = int(os.environ.get("LLM_TIMEOUT", "120"))
 
-    # ---------- 无卡模式（AutoDL 无卡开机：GPU 模型服务不可用） ----------
+    # ---------- AI 功能总开关 ----------
     # AI_ENABLED=0 时禁用全部大模型/嵌入生成功能，其余业务功能照常可用；
     # 通过环境变量 AI_ENABLED 手动设置（默认 1 放行）。
     AI_ENABLED = os.environ.get("AI_ENABLED", "1") == "1"
     AI_DISABLED_MESSAGE = os.environ.get(
-        "AI_DISABLED_MESSAGE", "当前为无卡模式，AI 功能不可用"
+        "AI_DISABLED_MESSAGE", "当前 AI 功能未启用"
     )
 
-    # ---------- 远程 OpenAI 兼容备选（演示时切流） ----------
-    # 设置 LLM_PROVIDER=remote 即整体切到远程 API，vLLM 不可用时也可作为兜底
-    LLM_PROVIDER = os.environ.get("LLM_PROVIDER", "vllm")  # vllm | remote | mock
-    REMOTE_BASE_URL = os.environ.get("REMOTE_BASE_URL", "https://api.openai.com/v1")
+    # ---------- 大模型通道选择 ----------
+    # remote：调用远程 DeepSeek 对话模型 API（默认）；mock：离线演示态
+    LLM_PROVIDER = os.environ.get("LLM_PROVIDER", "remote")  # remote | mock
+    REMOTE_BASE_URL = os.environ.get("REMOTE_BASE_URL", "https://api.deepseek.com/v1")
     REMOTE_API_KEY = os.environ.get("REMOTE_API_KEY", "")
-    REMOTE_MODEL = os.environ.get("REMOTE_MODEL", "gpt-4o-mini")
+    REMOTE_MODEL = os.environ.get("REMOTE_MODEL", "deepseek-chat")
 
     # ---------- 生成扩展参数（DeepSeek 官方示例 extra_body 字段，默认空不注入） ----------
     # LLM_THINKING=enabled 开启思考模式；LLM_REASONING_EFFORT=high 指定推理强度。
-    # 仅对支持的远程模型生效，vLLM 本地通道保持原有 payload。
     LLM_THINKING = os.environ.get("LLM_THINKING", "")
     LLM_REASONING_EFFORT = os.environ.get("LLM_REASONING_EFFORT", "")
 
     # ---------- 嵌入模型 BGE-M3（独立模型，不与 LLM 混用） ----------
-    # 优先独立嵌入服务（vLLM embedding / TEI / FastAPI 均可，OpenAI 兼容 /v1/embeddings）
+    # 本地 BGE-M3 嵌入服务（embed_service.py，OpenAI 兼容 /v1/embeddings）
     EMBEDDING_BASE_URL = os.environ.get("EMBEDDING_BASE_URL", "http://127.0.0.1:8001/v1")
     EMBEDDING_API_KEY = os.environ.get("EMBEDDING_API_KEY", "EMPTY")
     EMBEDDING_MODEL = os.environ.get("EMBEDDING_MODEL", "BGE-M3")
     EMBEDDING_TIMEOUT = int(os.environ.get("EMBEDDING_TIMEOUT", "60"))
 
-    # ---------- py-feat 视频分析网关 ----------
+    # ---------- 视频面部状态分析通道 ----------
+    # FACE_PROVIDER: pyfeat -> 本地 py-feat 网关（pyfeat_gateway.py :8002，默认）
+    FACE_PROVIDER = os.environ.get("FACE_PROVIDER", "pyfeat").strip().lower()
+    # py-feat 网关
     PYFEAT_GATEWAY_URL = os.environ.get("PYFEAT_GATEWAY_URL", "http://127.0.0.1:8002")
     # 网关为纯内网服务：绑定回环 + 共享密钥双重校验，默认值需与 pyfeat_gateway.py 保持一致
     PYFEAT_GATEWAY_TOKEN = os.environ.get(
         "PYFEAT_TOKEN", "xinqing-pyfeat-internal"
     )
-    UPLOAD_DIR = os.environ.get("UPLOAD_DIR", "/data/uploads")
+    UPLOAD_DIR = os.environ.get("UPLOAD_DIR", "uploads")
     UPLOAD_EXTENSIONS = (".webm", ".mp4", ".mov")
 
     # ---------- ASR 语音识别（火山引擎豆包语音-录音文件识别标准版） ----------

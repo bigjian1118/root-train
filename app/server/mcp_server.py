@@ -2,7 +2,7 @@
 """MCP Server：把知识库检索、SCL-90 计分能力以标准 MCP 协议对外暴露。
 
 启动方式（stdio 传输，由 MCP 客户端如 Claude Desktop / Cursor / MCP Inspector 拉起）：
-    cd app && ..\\runtime\\venv\\Scripts\\python.exe -m server.mcp_server
+    cd app && ..\\.venv\\Scripts\\python.exe -m server.mcp_server
 
 设计要点：
 - 工具 schema 与执行逻辑全部复用 tools.py（单一事实来源），MCP 层只做协议适配；

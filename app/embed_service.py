@@ -1,11 +1,11 @@
 # -*- coding: utf-8 -*-
-"""本地 BGE-M3 向量服务（便携版专用，纯离线 CPU 推理）。
+"""本地 BGE-M3 向量服务（纯离线 CPU 推理）。
 
 用 FlagEmbedding 的 BGEM3FlagModel 加载 models\\bge-m3 权重，对外提供
 OpenAI 兼容的 POST /v1/embeddings 接口（监听 127.0.0.1:8001），供 Flask
 后端的 RAG 检索与题库自动索引调用（EMBEDDING_BASE_URL 指向本服务）。
-启动.bat 会先拉起本服务、探测 8001 端口就绪后再启动后端，故模型在
-监听端口之前一次性加载常驻；首次加载约需 1-5 分钟属正常。
+run\\启动.bat 会先拉起本服务，模型在监听端口之前一次性加载常驻；
+首次加载约需 1-5 分钟属正常。
 
 环境变量：
   EMBED_MODEL_PATH  模型目录，缺省为相对本文件的 ..\\models\\bge-m3。
@@ -13,7 +13,7 @@ OpenAI 兼容的 POST /v1/embeddings 接口（监听 127.0.0.1:8001），供 Fla
 import os
 
 # 必须在导入 FlagEmbedding / transformers 之前设置：模型只从本地目录读取，
-# 任何情况下不得回源联网下载（便携版可能在无网电脑上运行）
+# 任何情况下不得回源联网下载（部署环境可能处于内网/离线状态）
 os.environ["HF_HUB_OFFLINE"] = "1"
 os.environ["TRANSFORMERS_OFFLINE"] = "1"
 

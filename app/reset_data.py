@@ -3,7 +3,7 @@
 
 适用场景：演示前重置环境、清理测试账号与测评数据；不删除表结构，不重建数据库。
 
-用法（在 root/ai-psy 目录下执行）：
+用法（在 app 目录下执行）：
     python reset_data.py          # 交互确认后执行
     python reset_data.py --force  # 跳过确认，适合自动化一键执行
 
@@ -18,6 +18,10 @@
 import argparse
 import os
 import sys
+
+from dotenv import load_dotenv
+
+load_dotenv(override=False)
 
 # 清库脚本不需要启动后台任务与建表迁移，避免附带副作用
 os.environ.setdefault("MATERIAL_AI_WORKER", "0")
@@ -34,11 +38,11 @@ try:
         Student, Teacher, TeacherClass, TeacherClassChangeLog, VideoFaceReport,
     )
 except ModuleNotFoundError as exc:
-    # 常见坑：服务器上直接 python reset_data.py 走的是系统解释器，缺少后端依赖
+    # 常见坑：直接使用系统 Python 运行 reset_data.py 会缺少后端依赖
     print(
         f"[错误] 当前 Python 环境缺少依赖（{exc.name}）。\n"
         "请先激活后端环境后重试：\n"
-        "  conda activate pyfeat_env && python reset_data.py",
+        "  cd app; .\\.venv\\Scripts\\Activate.ps1; python reset_data.py",
         file=sys.stderr,
     )
     sys.exit(3)

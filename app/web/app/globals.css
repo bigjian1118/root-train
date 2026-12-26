@@ -3518,13 +3518,17 @@
 
   /* ===== 批次7：师生倾诉聊天（1:1 复刻 static/css/msg_chat.css，学生端/教师端共用） ===== */
   .ui-msgchat-root {
-    display: flex; flex-direction: column; min-height: 100vh;
+    /* 必须锁死一屏高度：这样 .ui-msgchat-body 才是真正的滚动容器，
+       JS 里的 scrollTop = scrollHeight 才会生效，新消息才会从底部出现并自动跟随；
+       若用 min-height: 100vh，内容会把整个文档撑高、滚动落到 window 上，
+       消息区自身不可滚动，新消息会出现在视口外/把输入框顶下去。 */
+    display: flex; flex-direction: column; height: 100vh; height: 100dvh; overflow: hidden;
     background: linear-gradient(160deg, #d6f0ff 0%, #e6f7ec 55%, #fbf3dd 100%);
     background-attachment: fixed;
   }
   .ui-msgchat-page { flex: 1; display: flex; flex-direction: column; width: 100%; margin: 0; padding: 0 24px; min-height: 0; }
   .ui-msgchat-head {
-    display: flex; align-items: center; gap: 12px;
+    display: flex; align-items: center; gap: 12px; flex-shrink: 0;
     padding: 12px 16px;
     background: rgba(255, 255, 255, 0.72);
     backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
@@ -3584,7 +3588,7 @@
   }
   .ui-msgchat-msg-time { margin-top: 4px; font-size: 11px; color: #6c8494; }
   .ui-msgchat-input {
-    display: flex; gap: 10px; align-items: flex-end;
+    display: flex; gap: 10px; align-items: flex-end; flex-shrink: 0;
     padding: 12px 16px;
     background: rgba(255, 255, 255, 0.72);
     backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
@@ -3608,7 +3612,7 @@
   .ui-msgchat-input button:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 10px 22px rgba(58, 155, 216, 0.3); }
   .ui-msgchat-input button:disabled { background: #b6d6e8; cursor: default; box-shadow: none; }
   .ui-msgchat-hint {
-    padding: 8px 16px; background: rgba(255, 255, 255, 0.55); color: #6c8494;
+    padding: 8px 16px; background: rgba(255, 255, 255, 0.55); color: #6c8494; flex-shrink: 0;
     font-size: 12px; text-align: center; border-top: 1px solid rgba(122, 200, 242, 0.15);
   }
 

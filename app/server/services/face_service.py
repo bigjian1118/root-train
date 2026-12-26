@@ -1,10 +1,10 @@
 # -*- coding: utf-8 -*-
 """人脸视频分析服务客户端。
 
-职责：把本地暂存视频交给 py-feat 网关，返回客观指标 dict。
-两种模式：
+职责：把本地暂存视频交给面部状态分析通道，返回客观指标 dict。
+通道由 Config.FACE_PROVIDER 选择：
   - LLM_PROVIDER=mock：返回结构完整的示例指标，便于本地演示（不依赖网关）；
-  - 其他：POST {PYFEAT_GATEWAY_URL}/analyze，multipart 字段 video。
+  - FACE_PROVIDER=pyfeat（默认）：POST {PYFEAT_GATEWAY_URL}/analyze，multipart 字段 video。
 """
 import os
 
@@ -46,9 +46,18 @@ def _mock_metrics() -> dict:
 
 
 def analyze_video(video_path: str) -> dict:
-    """调用网关分析视频，返回指标 dict；失败统一抛 FaceAnalysisError。"""
+    """分析视频并返回指标 dict；失败统一抛 FaceAnalysisError。
+
+    通道由 Config.FACE_PROVIDER 决定：
+      - mock    : LLM_PROVIDER=mock 时返回示例指标（不依赖任何通道）；
+      - pyfeat  : 本地 py-feat 网关 POST {PYFEAT_GATEWAY_URL}/analyze。
+    """
     if Config.LLM_PROVIDER == "mock":
         return _mock_metrics()
+
+    provider = (Config.FACE_PROVIDER or "pyfeat").strip().lower()
+    if provider != "pyfeat":
+        raise FaceAnalysisError("视频分析通道配置错误，请联系管理员")
 
     url = Config.PYFEAT_GATEWAY_URL.rstrip("/") + "/analyze"
     try:

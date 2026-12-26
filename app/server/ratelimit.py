@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """进程内滑动窗口限流。
 
-便携版是单进程 Flask（threaded）部署，不引入 Redis 等外部依赖；
+本系统是 Windows 单机单进程 Flask（threaded）部署，不引入 Redis 等外部依赖；
 只用于认证类接口的暴力破解/批量注册防护，重启后计数清零可接受。
 """
 import threading

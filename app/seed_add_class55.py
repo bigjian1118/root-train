@@ -11,7 +11,7 @@
   4. 保留现有 11/22/33/44 班全部数据。
 
 运行方式（项目根目录，PostgreSQL 已启动）：
-    runtime\\venv\\Scripts\\python.exe app\\seed_add_class55.py
+    .venv\\Scripts\\python.exe app\\seed_add_class55.py
 """
 import json
 import sys
